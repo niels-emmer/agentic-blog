@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
  * round-trip is byte-identical.
  */
 export async function GET(request: Request) {
+  const denied = requireApiAuth(request);
+  if (denied) return denied;
   const { limited, retryAfterSeconds } = checkRateLimit(clientKey(request));
   if (limited) {
     return NextResponse.json(
@@ -19,8 +21,6 @@ export async function GET(request: Request) {
       { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
     );
   }
-  const denied = requireApiAuth(request);
-  if (denied) return denied;
 
   return NextResponse.json({
     version: 1,

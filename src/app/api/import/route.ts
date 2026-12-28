@@ -23,6 +23,8 @@ export const dynamic = 'force-dynamic';
  *   entries, through the same validation as PATCH /api/site-config.
  */
 export async function POST(request: Request) {
+  const denied = requireApiAuth(request);
+  if (denied) return denied;
   const { limited, retryAfterSeconds } = checkRateLimit(clientKey(request));
   if (limited) {
     return NextResponse.json(
@@ -30,8 +32,6 @@ export async function POST(request: Request) {
       { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
     );
   }
-  const denied = requireApiAuth(request);
-  if (denied) return denied;
 
   // Reject oversized bodies up front (imports can legitimately be large, but
   // unbounded bodies are a memory-exhaustion vector; 5 MB is generous for a

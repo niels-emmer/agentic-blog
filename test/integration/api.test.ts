@@ -186,6 +186,22 @@ test('POST rejects duplicate slugs with 409', async () => {
   assert.equal(second.status, 409);
 });
 
+test('unauthenticated requests do not consume the token-gated rate bucket', async () => {
+  const ip = '198.51.100.78';
+  let lastUnauthStatus = 0;
+  for (let i = 0; i < 121; i++) {
+    const res = await fetch(`${BASE}/api/articles`, { headers: { 'x-forwarded-for': ip } });
+    lastUnauthStatus = res.status;
+    if (res.status !== 401) break;
+  }
+  assert.equal(lastUnauthStatus, 401, 'every unauthenticated request must be rejected before rate limiting');
+
+  const authed = await fetch(`${BASE}/api/articles`, {
+    headers: authHeaders({ 'x-forwarded-for': ip }),
+  });
+  assert.equal(authed.status, 200, 'the authenticated request must still have its full budget');
+});
+
 test('rate limiter returns 429 after the per-window cap (isolated IP)', async () => {
   // Note: use x-forwarded-for, not x-real-ip — Next.js overwrites x-real-ip
   // with the socket address, so all local requests would share one bucket.

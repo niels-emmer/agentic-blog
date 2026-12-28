@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/niels-emmer/agentic-blog/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: API and MCP documentation
+    url: https://github.com/niels-emmer/agentic-blog/blob/main/API.md
+    about: Content API reference, OpenAPI link, and MCP tool overview.

@@ -25,10 +25,10 @@ function rateLimited(request: Request): NextResponse | null {
 }
 
 export async function GET(request: Request) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') ?? '').trim();
@@ -57,10 +57,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   let body: unknown;
   try {

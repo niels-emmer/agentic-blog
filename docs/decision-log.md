@@ -183,3 +183,77 @@ EAL-021) adapted to this framework's `Article` model.
 - Verified: typecheck, lint, unit tests (169 pass), integration (67 pass),
   production build. No new dependencies. Phases C/D remain untouched.
 
+---
+
+## AB-004 — Public-repo standards and pre-push security audit
+
+**Date:** 2026-12-28
+**Status:** Accepted
+**AI-authored:** yes
+
+### Context
+
+The repository is public on GitHub. Before pushing the Phase A/B commits,
+bring it up to the public-repo launch checklist (community profile 100%, CI
+with dependency audit, branch protection, accurate README/screenshot) and run a
+security audit against the checklist.
+
+### Decisions
+
+- **Community files completed** — `CODE_OF_CONDUCT.md` (Contributor Covenant
+  2.1), `.editorconfig`, `.github/dependabot.yml` (npm root + mcp-server,
+  Docker root + mcp-server, GitHub Actions), issue templates (bug/feature/
+  config with private-security link), PR template with this repo's real gates,
+  and `.github/scripts/check-readme.sh` wired into CI.
+- **README restructured to the canonical skeleton** — title/tagline, CI +
+  MIT badges, refreshed `docs/screenshot.png` captured from a real seeded
+  instance, Features, Tech stack, Quick start with a verify step,
+  Configuration table matching `.env.example`, Usage, Repository structure,
+  Scripts (all package scripts), Testing, Deployment, Roadmap, Contributing,
+  Attribution, License. Links point to API.md/mcp-server README for detail.
+- **SECURITY.md expanded** — asset/exposure/protection threat-model table,
+  authentication/input/HTTP controls, privacy, deployment responsibilities,
+  and plain accepted risks (CSP `unsafe-inline`, remote images/fonts,
+  in-memory rate limiter, single token/no MFA, no CAPTCHA, intentional hard
+  deletes, HSTS ignored over HTTP). Supported versions corrected to 1.x.
+- **Security audit fixes**
+  - Moved `requireApiAuth` ahead of the rate limiter in every token-gated
+    handler (articles GET/POST, article GET/PATCH/DELETE, export, import,
+    site-config GET/PATCH, graph, insights) and added an integration test
+    proving unauthenticated requests do not consume the bucket.
+  - Added `Strict-Transport-Security` to global headers (ignored over HTTP,
+    effective behind a TLS proxy).
+  - Cleared npm advisories: `overrides.next.postcss = ^8.5.35` (fixes
+    PostCSS high/moderate advisories and the chained Next moderate advisory);
+    MCP server bumped to `@modelcontextprotocol/sdk` 1.32.3 + `zod` 4.6.7
+    (fixes Zod collection-memory high advisory). Both packages audit clean at
+    `--omit=dev --audit-level=high`; CI runs both audits.
+  - Remaining checklist items reviewed with no blocking findings: no
+    tracked/history secrets (only `.env.example` placeholder), `.env*` and
+    `.data/` ignored, all protected routes token-gated and fail-closed, public
+    routes limited to read-only pages/search/images/feed and the rate-limited
+    feedback write, parameterized SQL, validation/body caps, SSRF-guarded
+    image fetch, MCP host/origin/token gates, no `eval`/`any`/user HTML.
+    Docker runs as non-root; bootstrap `create-blog`/`deploy` tokens are
+    generated at runtime and written 0600.
+- **Repository guardrails** — dependabot alerts and automated security fixes
+  enabled on GitHub; branch protection on `main` requires the `Test` check and
+  a PR review (dismiss stale reviews; no force pushes/deletions;
+  `enforce_admins: false` for solo maintenance).
+
+### Impact
+
+- New: `.github/scripts/check-readme.sh`, `.github/dependabot.yml`,
+  `.github/ISSUE_TEMPLATE/{bug_report,feature_request,config}.yml`,
+  `.github/PULL_REQUEST_TEMPLATE.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`.
+- Changed: `README.md` (canonical + badges + refreshed screenshot),
+  `SECURITY.md`, `CONTRIBUTING.md`, `.env.example`, `.github/workflows/ci.yml`
+  (Test job: README check, typecheck, lint, unit, integration, audits; actions
+  v7), `next.config.ts` (HSTS), token-gated route auth ordering,
+  `package.json`/lock (postcss override, Next 15.5.31),
+  `mcp-server/package.json`/lock (SDK 1.32.3, zod 4.6.7), tests.
+- Verified: `npm run typecheck`, `npm run lint`, `npm test` (169), 
+  `npm run test:integration` (68), `npm run build`, `check-readme.sh` PASS,
+  both `npm audit --omit=dev --audit-level=high` clean, screenshot inspected.
+- No new runtime dependencies; no Phase C/D features added.
+

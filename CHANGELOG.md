@@ -7,6 +7,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Public-repo standards: Contributor Covenant `CODE_OF_CONDUCT.md`,
+  `.editorconfig`, Dependabot config for npm/Docker/GitHub Actions, issue
+  templates, pull-request template, README structural check script wired into
+  CI, expanded `SECURITY.md` threat model / accepted risks, and a refreshed
+  home page screenshot. README now follows the canonical public-repo section
+  set (Features, Tech stack, Quick start, Configuration, Usage, Repository
+  structure, Scripts, Testing, Deployment, Contributing, License).
 - Structured article edit history: optional `edits: { date, note }[]` on the
   content model, persisted via an `edits` JSON column (one-time ALTER guard
   for existing DBs), validated (≤50 entries; date ≤100, note ≤200), and kept
@@ -45,6 +52,20 @@ versioning follows [Semantic Versioning](https://semver.org/).
   `get_insights` and `get_knowledge_graph`.
 - Desktop inline navigation (`PrimaryNav`) and drawer "Explore" group driven
   by a shared `EXPLORE_LINKS` registry (`/insights`, `/graph`, `/threads`).
+
+### Security
+- Token-gated route handlers now check bearer auth **before** the rate
+  limiter (articles, site config, export/import, graph, insights), so
+  unauthenticated requests cannot consume an authenticated client's bucket;
+  integration test added.
+- Added `Strict-Transport-Security` to the global security headers.
+- Dependency advisories cleared: nested `postcss` pinned to `8.5.35` via an
+  npm override (fixes the high/moderate PostCSS path-traversal/XSS advisories
+  inherited through Next), MCP server upgraded to `@modelcontextprotocol/sdk`
+  1.32.3 and `zod` 4.6.7; `npm audit --omit=dev --audit-level=high` is clean
+  for both packages and runs in CI.
+- CI now runs the README check and dependency audits in addition to
+  typecheck, lint, unit and integration tests.
 
 ### Changed
 - Homepage, tag and status listings now use `EntryCard`/`ArticleCard` cards

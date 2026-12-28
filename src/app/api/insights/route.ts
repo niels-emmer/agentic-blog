@@ -24,9 +24,9 @@ function rateLimited(request: Request): NextResponse | null {
  * structures the /insights page renders.
  */
 export async function GET(request: Request) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
   return NextResponse.json(buildInsights());
 }

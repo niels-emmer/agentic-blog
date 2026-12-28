@@ -20,18 +20,18 @@ function rateLimited(request: Request): NextResponse | null {
 }
 
 export async function GET(request: Request) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
   return NextResponse.json({ siteConfig: getSiteConfig() });
 }
 
 export async function PATCH(request: Request) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   // Reject oversized bodies (the largest valid config payload is a few KB;
   // 64 KB is generous headroom). The cap is enforced while streaming, so a

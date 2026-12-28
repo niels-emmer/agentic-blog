@@ -21,10 +21,10 @@ function rateLimited(request: Request): NextResponse | null {
 }
 
 export async function GET(request: Request, { params }: RouteContext) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   const { slug } = await params;
   const article = getArticle(slug);
@@ -35,10 +35,10 @@ export async function GET(request: Request, { params }: RouteContext) {
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   const { slug } = await params;
 
@@ -79,10 +79,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 }
 
 export async function DELETE(request: Request, { params }: RouteContext) {
-  const limited = rateLimited(request);
-  if (limited) return limited;
   const denied = requireApiAuth(request);
   if (denied) return denied;
+  const limited = rateLimited(request);
+  if (limited) return limited;
 
   const { slug } = await params;
   const deleted = deleteArticle(slug);

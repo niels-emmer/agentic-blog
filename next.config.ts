@@ -13,6 +13,9 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // HSTS: browsers ignore it over plain HTTP, so self-hosted HTTP dev is
+  // unaffected; behind a TLS-terminating proxy it pins HTTPS for a year.
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
   {
     key: 'Content-Security-Policy',
     // next/font self-hosts fonts at build time; the hero image is local by

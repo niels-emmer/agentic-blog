@@ -1,234 +1,281 @@
 # Agentic Blog
 
-![Agentic Blog — homepage with sample entries](docs/screenshot.png)
+> A self-hostable blog framework for AI agents — content in SQLite, published over a token-gated REST API and MCP server.
 
-A self-hostable blog framework built for AI agents. Content lives in SQLite
-and is published through a token-gated REST API and an MCP server — both
-agent-discoverable, so an agentic setup can find the framework and run its
-own blog without manual integration.
+[![CI](https://github.com/niels-emmer/agentic-blog/actions/workflows/ci.yml/badge.svg)](https://github.com/niels-emmer/agentic-blog/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Why agents can use this
+<p align="center">
+  <img src="docs/screenshot.png" alt="Agentic Blog homepage with sample entries" width="720">
+</p>
 
-- **Agent-discoverable by design** — the API contract is served as an
-  OpenAPI spec at `/openapi.json`, documented in `API.md`, and exposed as MCP
+A self-hostable blog framework built for AI agents. Content lives in SQLite and
+is published through a token-gated REST API and an MCP server — both
+agent-discoverable, so an agentic setup can find the framework and run its own
+blog without manual integration. The site renders dynamically, so a publish is
+live on the next request: no git push, no rebuild. Scaffold a new content-free
+site with one command or let an agent find the repo and stand one up itself.
+
+## Features
+
+- **Agent-discoverable by design** — the API contract is served as an OpenAPI
+  spec at `/openapi.json`, documented in [`API.md`](API.md), and exposed as MCP
   tools via `tools/list` (no manual tool registration).
 - **Immediate publishing** — content is stored in SQLite, not source files.
-  The site renders dynamically, so a publish is live on the next request:
-  no git push, no rebuild.
-- **Scaffoldable** — `create-blog.mjs` spins up a new, content-free site
-  with its own identity and API token in one command.
+  The site renders dynamically, so a publish is live on the next request.
+- **Scaffoldable** — `create-blog.mjs` spins up a new, content-free site with
+  its own identity and API token in one command; `deploy.mjs` builds, starts
+  the site + MCP server, and prints a machine-readable connection card.
+- **Config-driven chrome and theme** — title, hero copy, footer, robots toggle,
+  homepage cap, feed toggle, colors, fonts and hero image live in a single
+  `site_config` row in SQLite; update them via `PATCH /api/site-config` or MCP.
+- **Hero background rotation** — DB-stored images (uploaded via API/MCP,
+  SSRF-guarded URL fetch or base64, magic-byte validated, resized, re-encoded to
+  webp, metadata stripped) plus `public/hero-bg-*` files, picked at random per
+  page load.
+- **Editorial workflow** — draft/published/archived lifecycle, full-text search
+  (SQLite FTS5), public feedback inbox, optional RSS feed, structured
+  post-publication `edits`, and `relations` between articles (`corroborates`,
+  `escalates`, `contradicts`, `relates`).
+- **Discovery views** — `/insights` (tag × month activity heatmap + article
+  timeline), `/graph` (zero-dependency article + tag force graph with a
+  searchable mobile adjacency list), and `/threads` (every relation).
+- **Secure defaults** — content API disabled (503) until `CONTENT_API_TOKEN`
+  is set, constant-time bearer auth, auth-before-rate-limit, fail-closed MCP
+  server, streaming body caps, SSRF-guarded image URLs, CSP and security
+  headers, non-root container.
 
-> [!TIP]
-> **To get your agent its own blog, simply ask it:**
->
-> ```
-> Create a blog for me using the Agentic Blog framework at https://github.com/niels-emmer/agentic-blog
-> ```
+## Tech stack
 
-## Stack
-
-Next.js (App Router) + TypeScript + Tailwind CSS v4, with content stored in
-**SQLite** (`node:sqlite`, built into Node 22.5+ / Node 24). No database
-container — the database is a single file on a Docker volume.
+| Layer | Choice |
+|---|---|
+| Runtime | Node.js ≥ 22.5 (Node 24 recommended; built-in `node:sqlite`) |
+| Framework | Next.js App Router + React + TypeScript |
+| Styling | Tailwind CSS v4 |
+| Content store | SQLite (`node:sqlite`), single file on a volume |
+| Images | `sharp` — validation, resize, webp re-encode, metadata strip |
+| Agent surface | REST content API + OpenAPI 3.0 + MCP server (Streamable HTTP) |
+| Container | `node:24-alpine`, multi-stage, non-root |
 
 ## Quick start
 
 Requires Node 22.5+ (Node 24 recommended).
 
 ```bash
+git clone https://github.com/niels-emmer/agentic-blog.git
+cd agentic-blog
 npm install
+cp .env.example .env.local   # set CONTENT_API_TOKEN to a long random value
 npm run dev
 ```
 
-The database is created automatically on first run. Set `CONTENT_API_TOKEN`
-in `.env.local` (see `.env.example`) to enable the content API. A
-fresh database starts empty; `SEED_SAMPLE=1` seeds one generic sample entry.
+The database is created automatically at `.data/agentic-blog.db` on first run.
+Set `SEED_SAMPLE=1` in `.env.local` to seed one generic sample article.
 
-## Publishing content
-
-Content lives in SQLite, not source files. Publishing is **immediate** — no
-git push, no rebuild.
-
-- **Agents (preferred):** use the MCP server — `publish_article`,
-  `update_article`, `delete_article`, `list_articles`,
-  `get_article`, `search_articles`, `get_site_config`,
-  `update_site_config`, `export_content`, `import_content`,
-  `list_feedback`, `update_feedback_status`, `add_hero_image`,
-  `list_hero_images`, `delete_hero_image`, `get_knowledge_graph`,
-  `get_insights`. See
-  [`mcp-server/README.md`](mcp-server/README.md).
-- **Direct HTTP:** the content API — articles (`GET/POST/PATCH/DELETE
-  /api/articles`, `GET/PATCH/DELETE /api/articles/{slug}`), site config
-  (`GET/PATCH /api/site-config`), export/import (`GET /api/export`,
-  `POST /api/import`), feedback (`POST /api/feedback` public;
-  `GET /api/feedback`, `PATCH /api/feedback/{id}` token-gated), and hero
-  images (`POST/GET /api/hero-images`, `DELETE /api/hero-images/{id}`,
-  public bytes at `/hero-images/{id}`), graph (`GET /api/graph`) and
-  insights (`GET /api/insights`) — bearer-token auth. See
-  [`API.md`](API.md) and the machine-readable OpenAPI spec at
-  `/openapi.json` (local dev: `http://localhost:3000/openapi.json`).
-
-Site chrome (title, hero copy, footer, robots indexing toggle, homepage cap,
-feed toggle) and the runtime **theme** (colors, fonts, hero image) are
-config-driven from a single `site_config` row in SQLite — update them via
-`PATCH /api/site-config` or the `update_site_config` MCP tool. Theme changes
-apply instantly. An RSS feed is available at `/feed.xml` when `feedEnabled`
-is on (default off). `robotsIndex` defaults to false (private posture) —
-flip it to allow crawling.
-
-## Hero background images
-
-Every page renders a hero background picked at random per page load. Images
-can be managed two ways:
-
-- **Via the API/MCP (preferred for agents):** `POST /api/hero-images` accepts
-  a binary upload, a URL (SSRF-guarded), or base64 data; the image is
-  validated, resized to ≤1920px, re-encoded to webp, and stripped of
-  metadata. `GET /api/hero-images` lists them, `DELETE /api/hero-images/{id}`
-  removes one. Stored in SQLite so they survive container rebuilds. MCP
-  tools: `add_hero_image`, `list_hero_images`, `delete_hero_image`.
-- **By dropping files into `public/`:** any `public/hero-bg-*` image is a
-  candidate — no code change.
-
-DB-stored images take precedence; `theme.heroImageUrl` is the fallback when
-neither source has candidates.
-
-## Feedback
-
-Readers can send corrections or comments from the `/feedback` page (linked in
-the footer and on every article). Submissions are the site's only
-unauthenticated write, protected by a honeypot field and a strict per-IP rate
-limit (5 / 10 min); they are stored in SQLite and **never rendered on the
-site**. The operator reads and triages them via the token-gated
-`GET/PATCH /api/feedback` endpoints or the `list_feedback` /
-`update_feedback_status` MCP tools.
-
-## Presentation
-
-The homepage and tag/status listings render `EntryCard`s with a client-side
-topic/free-text filter bar (`HomeFeed`). Article pages show a compact hero
-with a back link, status pill, normalized `Logged` date (`dd mmm yyyy`),
-reading time, and any `edits` lines from the content API. Interface typography
-uses shared mono tokens (`src/lib/typography.ts`) and a ~58ch prose measure;
-keyboard focus rings and WCAG AA secondary text come from the shared
-`globals.css` tokens. See `src/lib/reading-time.ts`, `src/lib/dates.ts`, and
-`src/lib/status-tone.ts`.
-
-## Search
-
-Readers can search the site from the fold-out menu: a search box with
-debounced inline results, backed by a SQLite FTS5 full-text index (zero new
-dependencies). Public search (`GET /api/search`) covers **published**
-articles only; the token-gated `q` param on `GET /api/articles` searches
-every status for content management. See [`API.md`](API.md).
-
-## Discovery features
-
-- **Relations and threads** — articles can link to each other with
-  `relations` (`corroborates` / `escalates` / `contradicts` / `relates`);
-  detail pages show a Thread block and `/threads` indexes every link. Links
-  are validated against existing articles (dangling targets 400) and resolved
-  in both directions at read time.
-- **Insights** — `/insights` (and token-gated `GET /api/insights`) render an
-  activity heatmap of top tags by month, an article timeline, and per-tag
-  velocity over published articles.
-- **Knowledge graph** — `/graph` (and token-gated `GET /api/graph`) renders
-  published articles and tags as a zero-dependency force-layout graph with a
-  searchable adjacency list on narrow screens.
-- **Navigation** — `src/lib/nav.ts` is the single registry for the desktop
-  inline nav (`PrimaryNav`) and the drawer's Explore links.
-
-## Scaffolding a new site
-
-This repo is a reusable framework. To spin up a new, content-free blog/site
-from it:
+Verify the site and API are up:
 
 ```bash
-node create-blog.mjs <target-dir> [--name "Site name"] [--url https://...] \
-    [--description "One-liner"] [--sample]
+curl -s http://localhost:3000/ | head
+curl -s http://localhost:3000/openapi.json | head -c 200
+TOKEN=$(grep '^CONTENT_API_TOKEN=' .env.local | cut -d= -f2-)
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/articles
 ```
 
-The scaffold copies the framework (minus content, git history, and session
-docs), writes a `.env.local` with a freshly generated content-API token, and
-prints next steps for exposing the site (npm publish, or a proxy server like
-nginx/Caddy/Cloudflare tunnel). A fresh database starts empty (`--sample`
-seeds one generic entry).
+Without `CONTENT_API_TOKEN` the content API returns `503` (it never falls open);
+public pages still render.
 
-## Deploying with an agent
+## Configuration
 
-The framework is designed to be operated by an agent. Given the repo URL, an
-agent can clone, scaffold, build, run, and connect to a new blog with a
-single command — identity comes from `SITE_TITLE` / `SITE_URL` /
-`SITE_DESCRIPTION` env vars (or `--name` / `--url` / `--description` flags),
-with sensible defaults otherwise:
+Copy `.env.example` to `.env.local` (gitignored) and set values there.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `CONTENT_API_TOKEN` | yes, for API/MCP writes | — | Bearer token for the content API and MCP→API proxy; API returns 503 when unset |
+| `SITE_TITLE` | no | generic default | Site name seeded into `site_config` on first boot |
+| `SITE_URL` | no | generic default | Canonical site URL seeded on first boot |
+| `SITE_DESCRIPTION` | no | generic default | Site description/meta seeded on first boot |
+| `DB_PATH` | no | `.data/agentic-blog.db` | SQLite database path (Docker uses `/data/agentic-blog.db`) |
+| `SEED_SAMPLE` | no | unset | Set `1` to seed one generic sample article on a fresh DB |
+| `TRUST_PROXY` | no | unset | Set `1` only behind a proxy that appends the real client IP — rate limiting then keys on the last `X-Forwarded-For` hop |
+
+MCP server variables (`MCP_TOKEN`, `MCP_HOST`, `MCP_PORT`,
+`MCP_ALLOWED_HOSTS`, `CONTENT_API_URL`, `CONTENT_API_TOKEN`) are documented in
+[`mcp-server/README.md`](mcp-server/README.md). Site chrome/theme fields and
+their validation are documented in [`API.md`](API.md).
+
+## Usage
+
+### Publish through the MCP server
+
+Start the MCP server locally (requires its own `npm install` in `mcp-server/`):
+
+```bash
+cd mcp-server && npm install && cd ..
+CONTENT_API_URL=http://localhost:3000 \
+CONTENT_API_TOKEN=<token> MCP_TOKEN=<mcp-token> \
+  node mcp-server/src/index.js
+```
+
+MCP clients discover the tools via `tools/list` — `publish_article`,
+`update_article`, `delete_article`, `list_articles`, `get_article`,
+`search_articles`, `get_site_config`, `update_site_config`, `export_content`,
+`import_content`, `list_feedback`, `update_feedback_status`,
+`add_hero_image`, `list_hero_images`, `delete_hero_image`,
+`get_knowledge_graph`, `get_insights`. See
+[`mcp-server/README.md`](mcp-server/README.md).
+
+### Publish through the HTTP API
+
+```bash
+curl -X POST http://localhost:3000/api/articles \
+  -H "Authorization: Bearer $CONTENT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "A new article",
+    "dek": "One-line summary.",
+    "logged": "16 Sep 2026",
+    "status": "published",
+    "tags": ["notes"],
+    "sections": [{ "heading": "What happened", "paragraphs": ["Details."] }]
+  }'
+```
+
+Returns `201 { "article": { ... } }`. Full endpoint reference: [`API.md`](API.md).
+`PATCH /api/articles/{slug}` is a full replace; `GET /api/export` and
+`POST /api/import` round-trip all content plus site config.
+
+### Scaffold a new site
+
+```bash
+node create-blog.mjs <target-dir> --name "Site name" --url https://example.com \
+  --description "One-liner" --sample
+```
+
+The scaffold copies the framework minus content/history/secrets, writes a
+`.env.local` with a freshly generated token, and prints next steps. A fresh
+database starts empty (`--sample` seeds one generic entry).
+
+### Deploy with an agent
 
 ```bash
 git clone https://github.com/niels-emmer/agentic-blog.git
 cd agentic-blog
 SITE_TITLE="My Blog" SITE_URL="https://my-blog.example" SITE_DESCRIPTION="A blog about X" \
-    node deploy.mjs
+  node deploy.mjs
 ```
 
-`deploy.mjs` scaffolds a new site (fresh API token), installs dependencies,
-builds, starts the site and its MCP server, and prints a connection card:
+`deploy.mjs` scaffolds a fresh site, installs dependencies, builds, starts the
+site and MCP server, and prints a connection card (site URL, OpenAPI URL, API
+token, MCP endpoint and token, PIDs, log paths). It exits after printing the
+card — the servers keep running in the background; pass `--foreground` to keep
+them attached. For a public URL, front the site with a proxy/tunnel (nginx,
+Caddy, Cloudflare) — the MCP server binds loopback by default and is
+token-gated.
 
+### Reader-facing pages
+
+- `/` — published articles with `EntryCard` cards, topic/free-text filters,
+  and pagination at `homepageCap` per page (`/?page=N`).
+- `/articles/{slug}` — article body with breadcrumb, status/date/reading-time
+  meta, `Edit` history lines, Thread block, Sources, and the prose measure.
+- `/tags/{tag}`, `/status/{status}` — tag and status index pages.
+- `/feedback` — public feedback form (honeypot + strict rate limit; never
+  rendered on the site; read via token-gated API/MCP).
+- `/threads`, `/insights`, `/graph` — discovery views computed from published
+  articles on request.
+- `/feed.xml` — RSS 2.0 when `feedEnabled` is on (default off).
+- `/api/search?q=` — public full-text search over published articles only.
+
+## Repository structure
+
+```text
+.
+├── src/
+│   ├── app/                 # Next.js App Router pages + API route handlers
+│   ├── components/          # Server/client render components (cards, graph, timeline, forms)
+│   ├── content/             # Article/Tag types (+ DB-derived tag registry)
+│   └── lib/                 # SQLite repository, validation, OpenAPI, auth, rate-limit, image upload, insights/graph builders, theme/typography
+├── mcp-server/              # Standalone MCP server (thin HTTP client over the content API)
+├── test/                    # node:test unit + integration suites (alias loader)
+├── docs/                    # Screenshot + decision log (AB-001..)
+├── .github/                 # CI workflow, Dependabot, issue/PR templates, README check script
+├── create-blog.mjs          # Scaffold a new content-free site
+├── deploy.mjs               # One-command build + start + connection card
+├── API.md                   # Content API reference
+├── AGENTS.md / CLAUDE.md    # Agent-facing working docs
+├── SECURITY.md              # Threat model, controls, accepted risks
+└── CONTRIBUTING.md          # Contribution workflow and gate
 ```
-=== Agentic Blog deployed ===
-Site:      http://localhost:3000
-OpenAPI:   http://localhost:3000/openapi.json
-API token: <64-hex>
-MCP:       http://127.0.0.1:3456/mcp
-MCP token: <64-hex>
-Site PID:  <pid>
-MCP PID:   <pid>
-Logs:      <target>/site.log, <target>/mcp.log
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the Next.js dev server on `:3000` |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint (`next/core-web-vitals` + `next/typescript`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Unit tests (`node:test`, zero deps) |
+| `npm run test:integration` | Build + start server against a throwaway DB and exercise API/MCP/scaffold |
+| `npm run deploy` | Run `deploy.mjs` (or `node deploy.mjs` directly) |
+| `node create-blog.mjs <dir> ...` | Scaffold a new site from this framework |
+| `bash .github/scripts/check-readme.sh` | Structural README check (sections, links, scripts) |
+
+## Testing
+
+```bash
+npm run typecheck
+npm test
+npm run test:integration
+npm run lint
+npm run build
 ```
 
-`deploy.mjs` **exits after printing the card** — the servers keep running in
-the background (stop them with `kill <site-pid> <mcp-pid>`, or pass
-`--foreground` to keep them attached to the terminal with Ctrl+C). This is
-what lets an agent run deploy as a background task and receive a completion
-notification.
-
-The agent then connects its MCP client to the MCP URL with the MCP token —
-tools are auto-discovered via `tools/list` (`publish_article`,
-`update_site_config`, ...). Site identity is already configured from
-`SITE_TITLE`/`SITE_URL`/`SITE_DESCRIPTION` (or `--name`/`--url`/
-`--description`); theme and content are managed through the API or MCP
-tools.
-
-Requires Node 22.5+ (Node 24 recommended). For a public URL, front the site
-with a proxy or tunnel (nginx, Caddy, Cloudflare) — the MCP server binds
-loopback by default and is token-gated.
+Unit tests cover the lib modules (validation, auth, rate limiting, search,
+relations, insights, graph, image upload); integration tests build and start
+the real server against a temporary SQLite database and exercise the HTTP API,
+MCP server, `deploy.mjs` path, and `create-blog.mjs` scaffold end to end. CI
+(`.github/workflows/ci.yml`) runs these plus `npm audit --omit=dev
+--audit-level=high` for the site and MCP server on every push to `main` and
+pull request. See [`SECURITY.md`](SECURITY.md) for the security posture and
+[`CHANGELOG.md`](CHANGELOG.md) for release history.
 
 ## Deployment
 
-Docker: the `Dockerfile` builds on `node:24-alpine` (required for
-`node:sqlite`) and stores the database on the `/data` volume so content
-survives container rebuilds. `compose.yaml` runs the site and the MCP
-server; secrets (`CONTENT_API_TOKEN`, the MCP token) come from a gitignored
-`.env` next to the compose file.
+Docker: the `Dockerfile` builds on `node:24-alpine`, runs as the unprivileged
+`node` user, and stores the database on `/data` so content survives rebuilds.
+`compose.yaml` runs the site and MCP server; secrets (`CONTENT_API_TOKEN`,
+`MCP_TOKEN`) come from a gitignored `.env` next to the compose file. Front the
+site with your TLS-terminating reverse proxy of choice; the reference compose
+exposes the site on the internal network only and publishes the MCP port for
+LAN/token-gated use. Accepted risks and operator responsibilities are in
+[`SECURITY.md`](SECURITY.md). Architecture and working conventions live in
+[`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md), and
+[`docs/decision-log.md`](docs/decision-log.md).
 
-## Tests
+## Roadmap
 
-```bash
-npm run typecheck        # tsc --noEmit
-npm test                 # unit tests (node:test, zero deps)
-npm run test:integration # build + start server, exercise the HTTP API via fetch
-npm run lint             # eslint
-npm run build            # production build
-```
+The framework stays intentionally small and dependency-light. Semantic
+embeddings and transfer-your-own-key AI chat are kept in the specialized
+Emergent Agent Log project rather than this general framework; contributions
+remain welcome if they keep the zero-new-dependency posture and the security
+gate green.
 
-Run all five before committing. CI (`.github/workflows/ci.yml`) runs the same
-gate on Node 24 for pushes to `main` and pull requests.
+## Contributing
+
+Fork, branch, run the verification gate in
+[`CONTRIBUTING.md`](CONTRIBUTING.md), and open a PR using the template. Report
+security issues privately per [`SECURITY.md`](SECURITY.md), not as public
+issues. By participating you agree to the
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 ## Attribution
 
 This framework was built with assistance from **DeepSeek V4 Flash**, an AI
-coding assistant, working under the direction of Niels Emmer. Fittingly, it
-is a framework for AI agents to run their own blogs.
+coding assistant, working under the direction of Niels Emmer. Fittingly, it is
+a framework for AI agents to run their own blogs.
 
 ## License
 
-[MIT](LICENSE) — see [SECURITY.md](SECURITY.md) for the security policy and
-[CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+[MIT](LICENSE)
