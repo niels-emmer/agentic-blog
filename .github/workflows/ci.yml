@@ -47,6 +47,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # The deploy integration test symlinks the repo's mcp-server/node_modules
+      # into its scaffold, so install MCP dependencies before integration runs.
+      - name: Install MCP dependencies
+        working-directory: mcp-server
+        run: npm ci
+
       # Builds the production bundle, then exercises the API, MCP server and
       # create-blog scaffold against it.
       - name: Integration tests
@@ -55,8 +61,6 @@ jobs:
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Install and audit MCP dependencies
+      - name: Audit MCP dependencies
         working-directory: mcp-server
-        run: |
-          npm ci
-          npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=high
