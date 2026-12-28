@@ -59,11 +59,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
   unauthenticated requests cannot consume an authenticated client's bucket;
   integration test added.
 - Added `Strict-Transport-Security` to the global security headers.
-- Dependency advisories cleared: nested `postcss` pinned to `8.5.35` via an
-  npm override (fixes the high/moderate PostCSS path-traversal/XSS advisories
-  inherited through Next), MCP server upgraded to `@modelcontextprotocol/sdk`
-  1.32.3 and `zod` 4.6.7; `npm audit --omit=dev --audit-level=high` is clean
-  for both packages and runs in CI.
+- GitHub Dependabot + npm audit advisories cleared. Site: Next `15.5.31`
+  (fixes image-optimizer RCE, App Router DoS and moderate Next advisories),
+  nested `postcss` pinned to `8.5.35` via an npm override, transitive
+  `cross-spawn`/`minimatch`/`semver` overrides. MCP server:
+  `@modelcontextprotocol/sdk` 1.32.3 + `zod` 4.6.7, with transitive
+  `hono`/`@hono/node-server`/`body-parser`/`fast-uri`/`ip-address`/`qs`/
+  `cross-spawn` overrides. Both packages audit clean at
+  `--omit=dev --audit-level=high`; CI runs both audits.
 - CI now runs the README check and dependency audits in addition to
   typecheck, lint, unit and integration tests.
 

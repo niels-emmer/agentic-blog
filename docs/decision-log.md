@@ -223,10 +223,13 @@ security audit against the checklist.
     proving unauthenticated requests do not consume the bucket.
   - Added `Strict-Transport-Security` to global headers (ignored over HTTP,
     effective behind a TLS proxy).
-  - Cleared npm advisories: `overrides.next.postcss = ^8.5.35` (fixes
-    PostCSS high/moderate advisories and the chained Next moderate advisory);
-    MCP server bumped to `@modelcontextprotocol/sdk` 1.32.3 + `zod` 4.6.7
-    (fixes Zod collection-memory high advisory). Both packages audit clean at
+  - Cleared GitHub Dependabot and npm advisories: Next `15.5.31` (fixes the
+    image-optimizer RCE, App Router DoS and moderate advisories),
+    `overrides.next.postcss = ^8.5.35`, plus `cross-spawn`, `minimatch` and
+    `semver` overrides; MCP server bumped to `@modelcontextprotocol/sdk`
+    1.32.3 + `zod` 4.6.7 with transitive overrides for `hono`,
+    `@hono/node-server`, `body-parser`, `fast-uri`, `ip-address`, `qs` and
+    `cross-spawn`. Both packages audit clean at
     `--omit=dev --audit-level=high`; CI runs both audits.
   - Remaining checklist items reviewed with no blocking findings: no
     tracked/history secrets (only `.env.example` placeholder), `.env*` and
