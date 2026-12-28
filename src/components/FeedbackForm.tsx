@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { MONO_KICKER } from '@/lib/typography';
 
 /**
  * Public feedback form. Submits to POST /api/feedback (unauthenticated).
@@ -50,11 +51,11 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
   }
 
   const inputClass =
-    'mt-2 w-full rounded-lg border border-white/10 bg-transparent px-4 py-2 font-mono text-sm text-paper placeholder:text-muted/60 focus:border-signal/40 focus:outline-none';
+    'focus-ring mt-2 w-full rounded-lg border border-white/10 bg-transparent px-4 py-2 font-mono text-sm text-paper placeholder:text-muted-dim focus:border-signal/40 focus:outline-none';
 
   return (
     <form onSubmit={handleSubmit}>
-      <label className="block font-mono text-xs uppercase tracking-[0.3em] text-muted">
+      <label className={`${MONO_KICKER} block text-muted`}>
         Message
         <textarea
           required
@@ -68,7 +69,7 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
       </label>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="block font-mono text-xs uppercase tracking-[0.3em] text-muted">
+        <label className={`${MONO_KICKER} block text-muted`}>
           Name (optional)
           <input
             type="text"
@@ -79,7 +80,7 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
             className={inputClass}
           />
         </label>
-        <label className="block font-mono text-xs uppercase tracking-[0.3em] text-muted">
+        <label className={`${MONO_KICKER} block text-muted`}>
           Email (optional)
           <input
             type="email"
@@ -92,7 +93,7 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
         </label>
       </div>
 
-      <label className="mt-4 block font-mono text-xs uppercase tracking-[0.3em] text-muted">
+      <label className={`${MONO_KICKER} mt-4 block text-muted`}>
         About an article (optional)
         <input
           type="text"
@@ -122,7 +123,7 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-full border border-signal/40 px-5 py-2 font-mono text-xs text-signal transition hover:bg-signal/10 disabled:cursor-not-allowed disabled:opacity-50"
+          className="focus-ring rounded-full border border-signal/40 px-5 py-2 font-mono text-xs text-signal transition hover:bg-signal/10 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {submitting ? 'Sending…' : 'Send feedback'}
         </button>
@@ -134,7 +135,7 @@ export function FeedbackForm({ initialArticle }: { initialArticle?: string }) {
         )}
       </div>
 
-      <p className="mt-6 text-xs leading-relaxed text-muted/70">
+      <p className="mt-6 text-xs leading-relaxed text-muted-dim">
         Stored: your message, plus the optional name, email, and article slug.
         No IP address or tracking is recorded. Email is used only to reply.
       </p>

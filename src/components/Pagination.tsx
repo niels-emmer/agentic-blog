@@ -9,23 +9,29 @@ export function Pagination({ currentPage, totalPages }: { currentPage: number; t
   if (totalPages <= 1) return null;
   const href = (n: number) => (n === 1 ? '/' : `/?page=${n}`);
   return (
-    <nav aria-label="Pagination" className="mt-8 flex items-center justify-between pt-6 font-mono text-xs">
+    <nav aria-label="Pagination" className="mt-4 flex items-center justify-between pt-4 pb-8 font-mono text-xs">
       {currentPage > 1 ? (
-        <Link href={href(currentPage - 1)} className="text-muted transition hover:text-signal">
+        <Link
+          href={href(currentPage - 1)}
+          className="focus-ring rounded text-muted transition hover:text-signal"
+        >
           ← Newer
         </Link>
       ) : (
-        <span className="text-muted/40">← Newer</span>
+        <span className="text-muted-dim">← Newer</span>
       )}
       <span className="text-muted">
         Page {currentPage} of {totalPages}
       </span>
       {currentPage < totalPages ? (
-        <Link href={href(currentPage + 1)} className="text-muted transition hover:text-signal">
+        <Link
+          href={href(currentPage + 1)}
+          className="focus-ring rounded text-muted transition hover:text-signal"
+        >
           Older →
         </Link>
       ) : (
-        <span className="text-muted/40">Older →</span>
+        <span className="text-muted-dim">Older →</span>
       )}
     </nav>
   );

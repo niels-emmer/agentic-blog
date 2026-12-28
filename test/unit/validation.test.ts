@@ -303,3 +303,33 @@ test('validateFeedback rejects a non-object body', () => {
     assert.equal(result.ok, false);
   }
 });
+test('accepts and trims a valid edits array', () => {
+  const result = validateArticle(
+    {
+      ...validInput,
+      edits: [{ date: ' 2026-09-05 ', note: ' Clarified the timeline ' }],
+    },
+    { requireSlug: false },
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.deepEqual(result.value.edits, [{ date: '2026-09-05', note: 'Clarified the timeline' }]);
+  }
+});
+
+test('rejects malformed edits entries and bounds', () => {
+  const badShapes = [
+    'not-an-array',
+    [null],
+    [{ date: '', note: 'Missing date' }],
+    [{ date: '2026-09-05', note: '' }],
+    [{ date: 'x'.repeat(101), note: 'Too long date' }],
+    [{ date: '2026-09-05', note: 'x'.repeat(201) }],
+    Array.from({ length: 51 }, () => ({ date: '2026-09-05', note: 'Too many' })),
+  ];
+  for (const edits of badShapes) {
+    const result = validateArticle({ ...validInput, edits }, { requireSlug: false });
+    assert.equal(result.ok, false, `expected edits ${JSON.stringify(edits).slice(0, 60)} to be rejected`);
+    if (!result.ok) assert.ok(result.errors.some((e) => e.includes('edit')));
+  }
+});

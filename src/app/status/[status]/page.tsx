@@ -65,13 +65,15 @@ export default async function StatusPage({ params }: { params: Promise<{ status:
         />
 
         <section className="px-6 py-4 sm:px-10">
-          <div className="mx-auto max-w-3xl">
+          <div className="mx-auto max-w-5xl">
             {matches.length === 0 ? (
               <p className="font-mono text-xs text-muted">No articles with this status yet.</p>
             ) : (
-              matches.map((article) => (
-                <ArticleCard key={article.slug} article={article} />
-              ))
+              <div className="grid gap-5 md:grid-cols-2">
+                {matches.map((article) => (
+                  <ArticleCard key={article.slug} article={article} />
+                ))}
+              </div>
             )}
           </div>
         </section>

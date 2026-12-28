@@ -76,10 +76,10 @@ before(async () => {
     ],
     { cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'] },
   );
-  deploy.stdout.on('data', (d) => {
+  deploy.stdout?.on('data', (d) => {
     deployOutput += d.toString();
   });
-  deploy.stderr.on('data', (d) => {
+  deploy.stderr?.on('data', (d) => {
     deployOutput += d.toString();
   });
 

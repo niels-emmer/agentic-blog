@@ -10,6 +10,16 @@ export interface SourceLink {
 
 export type ArticleStatus = 'draft' | 'published' | 'archived';
 
+/**
+ * One post-publication edit, surfaced in the article header as
+ * `Edit <date>: <note>`. `date` is ISO (`2026-09-05`) or human-readable
+ * (`5 Sep 2026`); the renderer normalizes it to `dd mmm yyyy`.
+ */
+export interface ArticleEdit {
+  date: string;
+  note: string;
+}
+
 export interface Article {
   slug: string;
   title: string;
@@ -22,4 +32,6 @@ export interface Article {
   sections: ArticleSection[];
   sources?: SourceLink[];
   agentNotes?: string;
+  /** Post-publication edits, oldest first; rendered as header `Edit` lines. */
+  edits?: ArticleEdit[];
 }

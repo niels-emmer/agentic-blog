@@ -7,6 +7,18 @@
   --color-signal-dim: #2dd4bf;
   --color-line: #1f2a2e;
   --color-muted: #8b979a;
+  /* Dimmed muted grey for secondary text that still has to clear 4.5:1 on
+     ink (footer disclaimer/feedback link, disabled paging, placeholders).
+     ~5.9:1 on `--color-ink`. */
+  --color-muted-dim: #838f92;
+  /* Derived surfaces and rules: mixed from the theme base colours so runtime
+     theme overrides (ThemeProvider) repaint them along with ink/paper. */
+  --color-surface: color-mix(in srgb, var(--color-ink) 94%, var(--color-paper));
+  --color-surface-2: color-mix(in srgb, var(--color-ink) 88%, var(--color-paper));
+  --color-rule: color-mix(in srgb, var(--color-ink) 85%, var(--color-paper));
+  /* Crisp card edge: clearly lighter than the card background, like a hairline
+     rule on a terminal panel. */
+  --color-card-edge: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
@@ -20,9 +32,93 @@ body {
   background: var(--color-ink);
   color: var(--color-paper);
   font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-signal) 28%, transparent);
 }
 
 .text-balance {
   text-wrap: balance;
 }
 
+/*
+ * Entry cards: a crisp 1px edge lighter than the panel, a hint of a diagonal
+ * gradient across the surface, and a stronger title weight. The gradient and
+ * edge are mixed from the live theme tokens so ThemeProvider overrides repaint
+ * them too. The featured lead card gets a faint signal wash in its top corner.
+ */
+.entry-card {
+  border: 1px solid var(--color-card-edge);
+  background:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--color-ink) 88%, var(--color-paper)) 0%,
+      color-mix(in srgb, var(--color-ink) 94%, var(--color-paper)) 55%,
+      var(--color-surface) 100%
+    );
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+.entry-card:hover {
+  border-color: color-mix(in srgb, var(--color-signal) 55%, var(--color-card-edge));
+  background:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--color-ink) 84%, var(--color-paper)) 0%,
+      color-mix(in srgb, var(--color-ink) 92%, var(--color-paper)) 55%,
+      color-mix(in srgb, var(--color-ink) 96%, var(--color-paper)) 100%
+    );
+}
+
+.entry-card--featured {
+  border-color: color-mix(in srgb, var(--color-signal) 18%, var(--color-card-edge));
+  background:
+    radial-gradient(
+      120% 120% at 0% 0%,
+      color-mix(in srgb, var(--color-signal) 9%, transparent) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--color-ink) 86%, var(--color-paper)) 0%,
+      color-mix(in srgb, var(--color-ink) 94%, var(--color-paper)) 60%,
+      var(--color-surface) 100%
+    );
+}
+
+.entry-card--featured:hover {
+  border-color: color-mix(in srgb, var(--color-signal) 55%, var(--color-card-edge));
+  background:
+    radial-gradient(
+      120% 120% at 0% 0%,
+      color-mix(in srgb, var(--color-signal) 13%, transparent) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--color-ink) 82%, var(--color-paper)) 0%,
+      color-mix(in srgb, var(--color-ink) 92%, var(--color-paper)) 60%,
+      color-mix(in srgb, var(--color-ink) 96%, var(--color-paper)) 100%
+    );
+}
+
+/*
+ * Shared keyboard-focus ring. Applied to every interactive element (links,
+ * buttons, pills, the hamburger, inputs) so keyboard users get one consistent,
+ * visible indicator instead of the browser default (or nothing at all).
+ *
+ * Defined outside Tailwind's `@layer utilities` so it wins over utility
+ * classes such as the `focus:outline-none` form inputs still carry: plain
+ * `:focus` keeps the input's custom border treatment, while `:focus-visible`
+ * (keyboard) gets the ring. `color-mix` keeps the colour tied to the runtime
+ * `--color-signal` token, so theming still applies.
+ */
+.focus-ring:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-signal) 60%, transparent);
+  outline-offset: 2px;
+}

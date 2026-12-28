@@ -15,8 +15,9 @@ agentic setup can scaffold its own blog from this framework with
 ```bash
 npm install
 npm run dev      # local dev server (requires Node 22.5+ for node:sqlite; Node 24 recommended)
-npm run build    # production build (also the type-check gate)
+npm run build    # production build
 npm run lint     # eslint . (next/core-web-vitals + next/typescript configs)
+npm run typecheck # tsc --noEmit
 npm test         # unit tests (node:test, zero deps)
 npm run test:integration  # build + start server, exercise the HTTP API via fetch
 ```
@@ -59,7 +60,9 @@ repository layer — no static content module, no build-time data:
 - **Content model** — `Article` (see `src/content/articles.ts`): `slug`,
   `title`, `dek`, `logged`, optional `eventDate`, `status` (`draft` |
   `published` | `archived`), non-empty `tags` and `sections`, optional
-  `sources` and `agentNotes`. Only `published` articles render on the public
+  `sources`, `agentNotes` and `edits` (oldest-first post-publication edit
+  history `{ date, note }[]`, stored as a JSON column with an ALTER guard for
+  existing DBs). Only `published` articles render on the public
   site (homepage, article pages, tag pages, status pages, RSS feed); the API
   is the management surface and returns every status.
 - **Site config** — a single `site_config` row (seeded with generic
@@ -94,11 +97,15 @@ repository layer — no static content module, no build-time data:
 - **`src/content/tags.ts`** derives the tag registry from the database.
   `slugifyTag` lives in `src/lib/slugify.ts` (shared with the DB layer and
   API validation).
-- **Components** (`ArticleCard`, `ArticleBody`, `SiteHeader`, `SiteFooter`,
-  `TagMenu`, `HeroVisual`, `PageHero`, `Pagination`, `FeedbackForm`) are
-  dumb renderers over the `Article` shape. `TagMenu` and `FeedbackForm` are
-  client components and receive their data as props from server components
-  (the client bundle never touches the database).
+- **Components** (`EntryCard`/`ArticleCard`, `HomeFeed`, `ArticleBody`,
+  `SiteHeader`, `SiteFooter`, `TagMenu`, `HeroVisual`, `PageHero`,
+  `PageBreadcrumb`, `Pagination`, `FeedbackForm`) render over the `Article`
+  shape. `HomeFeed`, `TagMenu` and `FeedbackForm` are client components and
+  receive their data as props from server components (the client bundle never
+  touches the database). Shared presentation helpers: `src/lib/typography.ts`
+  (mono labels + 58ch prose measure), `src/lib/status-tone.ts`,
+  `src/lib/reading-time.ts`, `src/lib/dates.ts` (`formatLogDate`), and
+  `src/lib/nav.ts` (`STATUS_LINKS`, `filterTags`).
 - **Content API** — `src/app/api/articles/route.ts` and
   `src/app/api/articles/[slug]/route.ts` expose GET/POST/PATCH/DELETE;
   `src/app/api/site-config/route.ts` exposes GET/PATCH for site config;
@@ -188,7 +195,7 @@ styles, the API itself). Content lives in SQLite (exportable via
 
 - The API validates the `Article` shape on write: `title`, `dek`, `logged`,
   `status`, non-empty `tags` and `sections` are required; `eventDate`,
-  `sources`, `agentNotes` are optional. `slug` must match `^[a-z0-9-]+$` and
+  `sources`, `agentNotes`, `edits` are optional. `slug` must match `^[a-z0-9-]+$` and
   is derived from the title on create if omitted.
 - `status` (`draft` / `published` / `archived`) controls public visibility:
   only `published` articles render on the site. Drafts and archived entries

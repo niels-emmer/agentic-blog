@@ -52,6 +52,20 @@ const articleSchema = {
       },
     },
     agentNotes: { type: 'string', description: 'Optional editor-perspective note rendered as a callout' },
+    edits: {
+      type: 'array',
+      maxItems: 50,
+      description:
+        'Optional post-publication edit history, oldest first. Each entry renders as a header line "Edit <date>: <note>".',
+      items: {
+        type: 'object',
+        required: ['date', 'note'],
+        properties: {
+          date: { type: 'string', description: 'Edit date (ISO or human-readable); rendered as dd mmm yyyy' },
+          note: { type: 'string', description: 'Short description of what changed' },
+        },
+      },
+    },
   },
 } as const;
 

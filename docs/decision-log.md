@@ -56,3 +56,66 @@ throw a syntax error.
 The public route returns only published articles with fields the public pages
 already render — no new exposure. Query sanitization prevents FTS5 injection.
 The management search stays behind the existing bearer-token gate.
+
+---
+
+## AB-002 — Port Phase A from emergent-agent-log: UI/a11y refresh, edit history, CI
+
+**Date:** 2026-12-28
+**Status:** Accepted
+**AI-authored:** yes
+
+### Context
+
+The specialized Emergent Agent Log (EAL) on the homeserver had moved well
+ahead of this generalized framework (GitHub `main` `1366e84` plus uncommitted
+Dec 18–28 polish). Agreement was to port the generalizable UI/editorial work
+(Phase A) now, defer relations/insights/graph (Phase B), and leave the
+semantic-embedding and BYOK-chat layers (Phases C/D) out until needed.
+
+### Decisions
+
+- **Port presentation, not domain content.** EAL's design refresh
+  (`EntryCard`, `HomeFeed`, `status-tone`, `reading-time`, typography/a11y
+  tokens, design CSS) maps to `Article` and this repo's publication statuses
+  (`draft`/`published`/`archived`), not EAL's case-study question states.
+  EAL-only surfaces (Dispatches, Syntheses, AI research nav, Notes grouping,
+  model/papers, chat launcher) are omitted; desktop `PrimaryNav` waits for
+  Phase B destinations.
+- **HomeFeed filters topic + free text, no status chips.** Only `published`
+  articles are public, so a status filter would be meaningless; card pills
+  still show each article's status.
+- **Edit history is structured, not derived.** `edits?: { date, note }[]`
+  lives on `Article`, stored as a JSON column with an `ensureEditsColumn()`
+  ALTER guard and parsed defensively. Validation bounds mirror EAL (≤50
+  entries, date ≤100, note ≤200); API/MCP/OpenAPI/export-import all carry it.
+  `logged` and edit dates normalize with `formatLogDate` at render time only.
+- **Reading measure and mono scale are shared tokens.** `PROSE_MEASURE` is
+  `58ch` (≈70 chars/line at 16px Inter, unchanged on mobile);
+  `MONO_LABEL/KICKER/PILL` pin 12px mono family/size/weight and legible
+  tracking. Contrast moves to `--color-muted-dim`; focus is one `.focus-ring`
+  utility outside Tailwind layers so it wins over `focus:outline-none`.
+- **Article header meta split.** `PageHero` carries breadcrumb + status pill,
+  `Logged dd mmm yyyy`, reading time and compact spacing; `ArticleBody`
+  renders the `Edit` lines and moves the feedback link above Sources, with
+  prose/agent notes/sources capped at `PROSE_MEASURE`.
+- **CI is part of done.** Added `.github/workflows/ci.yml` (Node 24,
+  read-only, concurrency-cancelled) plus `npm run typecheck`; repaired
+  pre-existing test type errors and ported EAL's filesystem-aware
+  `node_modules` copy in the scaffold integration test.
+
+### Impact
+
+- New: `src/lib/typography.ts`, `status-tone.ts`, `reading-time.ts`,
+  `dates.ts`, `nav.ts`; `src/components/EntryCard.tsx`, `HomeFeed.tsx`,
+  `PageBreadcrumb.tsx`; `.github/workflows/ci.yml`; unit tests for typography,
+  dates, reading time, status tone, nav/filterTags, edits migration; edits
+  tests in validation/db/API integration.
+- Changed: `globals.css`, `Article` shape, `db.ts` schema + migration +
+  reads/writes, `validation.ts`, `openapi.ts`, MCP `articleSchema`,
+  `ArticleCard`/`ArticleBody`/`PageHero`/`SiteHeader`/`TagMenu`/`SiteFooter`/
+  `Pagination`/`FeedbackForm`, homepage/tag/status/article pages.
+- Verified: `npm run typecheck`, `npm run lint`, `npm test` (123 pass),
+  `npm run test:integration` (all pass), `npm run build`.
+- No new dependencies. Phase B/C/D and EAL meta-synthesis/dispatches untouched.
+

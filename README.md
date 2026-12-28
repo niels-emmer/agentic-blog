@@ -101,6 +101,17 @@ site**. The operator reads and triages them via the token-gated
 `GET/PATCH /api/feedback` endpoints or the `list_feedback` /
 `update_feedback_status` MCP tools.
 
+## Presentation
+
+The homepage and tag/status listings render `EntryCard`s with a client-side
+topic/free-text filter bar (`HomeFeed`). Article pages show a compact hero
+with a back link, status pill, normalized `Logged` date (`dd mmm yyyy`),
+reading time, and any `edits` lines from the content API. Interface typography
+uses shared mono tokens (`src/lib/typography.ts`) and a ~58ch prose measure;
+keyboard focus rings and WCAG AA secondary text come from the shared
+`globals.css` tokens. See `src/lib/reading-time.ts`, `src/lib/dates.ts`, and
+`src/lib/status-tone.ts`.
+
 ## Search
 
 Readers can search the site from the fold-out menu: a search box with
@@ -183,13 +194,15 @@ server; secrets (`CONTENT_API_TOKEN`, the MCP token) come from a gitignored
 ## Tests
 
 ```bash
+npm run typecheck        # tsc --noEmit
 npm test                 # unit tests (node:test, zero deps)
 npm run test:integration # build + start server, exercise the HTTP API via fetch
 npm run lint             # eslint
-npm run build            # production build — also the type-check gate
+npm run build            # production build
 ```
 
-Run all four before committing.
+Run all five before committing. CI (`.github/workflows/ci.yml`) runs the same
+gate on Node 24 for pushes to `main` and pull requests.
 
 ## Attribution
 

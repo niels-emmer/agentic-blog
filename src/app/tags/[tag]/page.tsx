@@ -46,10 +46,12 @@ export default async function TagPage({ params }: { params: Promise<{ tag: strin
         />
 
         <section className="px-6 py-4 sm:px-10">
-          <div className="mx-auto max-w-3xl">
-            {matches.map((article) => (
-              <ArticleCard key={article.slug} article={article} />
-            ))}
+          <div className="mx-auto max-w-5xl">
+            <div className="grid gap-5 md:grid-cols-2">
+              {matches.map((article) => (
+                <ArticleCard key={article.slug} article={article} />
+              ))}
+            </div>
           </div>
         </section>
       </main>

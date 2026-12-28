@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -35,6 +35,24 @@ function run(cmd: string, args: string[], opts: { cwd: string; timeout?: number 
   });
 }
 
+/**
+ * Copy `src` to `dest`, hardlinking when both paths are on the same
+ * filesystem (fast, and the result is real files rather than symlinks, which
+ * Turbopack rejects) and doing a plain recursive copy otherwise. CI runners
+ * mount the workspace and `/tmp` separately, where hardlinks are illegal.
+ *
+ * The bigger maxBuffer keeps a failing `cp` readable: its default 1 MB limit
+ * turns a burst of "cannot create hard link" lines into ENOBUFS, which hides
+ * the real error behind a SIGTERM.
+ */
+function copyNodeModules(src: string, dest: string): void {
+  const sameFilesystem = statSync(src).dev === statSync(path.dirname(dest)).dev;
+  execFileSync('cp', [sameFilesystem ? '-al' : '-a', src, dest], {
+    stdio: 'pipe',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
 async function waitForServer(timeoutMs = 60_000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -57,8 +75,10 @@ before(async () => {
     { cwd: REPO },
   );
 
-  // 2. Reuse the source repo's node_modules (no network in tests).
-  symlinkSync(path.join(REPO, 'node_modules'), path.join(siteDir, 'node_modules'), 'dir');
+  // 2. Reuse the source repo's node_modules (no network in tests). A hardlink
+  //    copy when possible, not a symlink: Next/Turbopack rejects symlinks that
+  //    point out of the project root.
+  copyNodeModules(path.join(REPO, 'node_modules'), path.join(siteDir, 'node_modules'));
 
   // 3. Build the scaffolded site.
   run('npm', ['run', 'build'], { cwd: siteDir });

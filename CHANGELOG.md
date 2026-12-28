@@ -7,7 +7,39 @@ versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Nothing yet.
+- Structured article edit history: optional `edits: { date, note }[]` on the
+  content model, persisted via an `edits` JSON column (one-time ALTER guard
+  for existing DBs), validated (≤50 entries; date ≤100, note ≤200), and kept
+  in sync across the REST API, MCP schema, export and import. Article headers
+  render `Logged dd mmm yyyy` plus one `Edit <date>: <note>` line per entry.
+- Reading time on article pages (`src/lib/reading-time.ts`) and shared date
+  normalization (`formatLogDate` in `src/lib/dates.ts`).
+- Homepage feed refresh: shared `EntryCard` cards with status pills and a
+  featured lead card, 2-column desktop grid, and client-side topic/free-text
+  filters (`HomeFeed`). Tag and status index pages use the same cards/grid.
+- Shared UI tokens: `src/lib/typography.ts` (mono label/kicker/pill tokens and
+  a 58ch `PROSE_MEASURE`), `src/lib/status-tone.ts` (draft/published/archived
+  pill tones), `src/lib/nav.ts` (`STATUS_LINKS`, `filterTags`).
+- Keyboard focus ring (`.focus-ring`), WCAG AA `--color-muted-dim` secondary
+  text token, derived surface/rule/card-edge tokens, and an opaque blurred
+  header. Article/menu/feedback/footer/pagination controls adopt them.
+- Article detail pages: breadcrumb back link, status pill + normalized date +
+  reading-time meta row, `Edit` history lines, right-aligned feedback link
+  above Sources, and prose capped at the readable measure.
+- Drawer: local tag filter input; tokenized labels/pills; focus rings.
+- GitHub Actions CI (`.github/workflows/ci.yml`) gating typecheck, lint, unit
+  tests and integration tests on Node 24; `npm run typecheck` script.
+- Scaffold integration test copies `node_modules` per filesystem (hardlinks
+  on the same filesystem, plain copy across) so CI runners pass.
+
+### Changed
+- Homepage, tag and status listings now use `EntryCard`/`ArticleCard` cards
+  and the wider `max-w-5xl` feed container.
+- `PageHero` accepts `subtitle` as string or string[], plus `breadcrumb`,
+  `meta` and `compact` slots; kickers use the shared `MONO_KICKER` token.
+- Feedback form and footer use token colors/placeholder contrast and focus
+  rings.
+
 
 ## [1.1.0] — 2026-09-27
 

@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 
-import { ArticleCard } from '@/components/ArticleCard';
 import { HeroVisual } from '@/components/HeroVisual';
+import { HomeFeed, type HomeEntry } from '@/components/HomeFeed';
 import { Pagination } from '@/components/Pagination';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { formatLogDate } from '@/lib/dates';
 import { getAllArticles, getSiteConfig } from '@/lib/db';
+import { KICKER_TONE, MONO_KICKER } from '@/lib/typography';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,16 +36,26 @@ export default async function Home({
   const totalPages = Math.max(1, Math.ceil(all.length / pageSize));
   const requested = Number.parseInt(pageParam ?? '1', 10);
   const currentPage = Number.isFinite(requested) && requested >= 1 ? Math.min(requested, totalPages) : 1;
-  const entries = all.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const entries: HomeEntry[] = all
+    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    .map((article) => ({
+      key: `article-${article.slug}`,
+      href: `/articles/${article.slug}`,
+      date: formatLogDate(article.logged),
+      status: article.status,
+      title: article.title,
+      excerpt: article.dek,
+      tags: article.tags,
+    }));
 
   return (
     <div className="relative isolate flex min-h-screen flex-col bg-ink">
       <HeroVisual />
       <SiteHeader overlay />
       <main className="flex-1">
-        <section className="px-6 pb-16 pt-40 sm:px-10 sm:pt-56">
-          <div className="relative mx-auto max-w-3xl">
-            <p className="font-mono text-xs uppercase tracking-[0.3em] text-signal">{config.heroKicker}</p>
+        <section className="px-6 pb-0 pt-40 sm:px-10 sm:pt-56">
+          <div className="relative mx-auto max-w-5xl">
+            <p className={`${MONO_KICKER} ${KICKER_TONE.signal}`}>{config.heroKicker}</p>
             <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
               {config.heroTitle}
             </h1>
@@ -52,8 +64,8 @@ export default async function Home({
                 key={index}
                 className={
                   index === 0
-                    ? 'mt-6 max-w-2xl text-lg text-muted'
-                    : 'mt-4 max-w-2xl text-sm text-muted'
+                    ? 'mt-6 text-lg text-muted'
+                    : 'mt-4 text-sm text-muted'
                 }
               >
                 {paragraph}
@@ -62,13 +74,10 @@ export default async function Home({
           </div>
         </section>
 
-        <section className="px-6 py-4 sm:px-10">
-          <div className="mx-auto max-w-3xl">
-            <div className="border-t border-white/10" />
-            <div className="mt-4">
-              {entries.map((article) => (
-                <ArticleCard key={article.slug} article={article} />
-              ))}
+        <section className="px-6 pb-4 sm:px-10">
+          <div className="mx-auto max-w-5xl">
+            <div className="mt-2">
+              <HomeFeed entries={entries} />
             </div>
             <Pagination currentPage={currentPage} totalPages={totalPages} />
           </div>

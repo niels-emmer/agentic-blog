@@ -13,12 +13,13 @@ npm install
 npm run dev          # local dev on :3000
 npm run build        # production build — also the type-check gate
 npm run lint         # eslint . (next/core-web-vitals + next/typescript)
+npm run typecheck    # tsc --noEmit
 npm test             # unit tests (node:test, zero deps)
 npm run test:integration  # build + start server, exercise the HTTP API via fetch
 ```
 
-Run `npm test` + `npm run test:integration` + `npm run lint` + `npm run build`
-before committing. Tests use `test/alias-loader.mjs` (resolves `@/` → `src/`
+Run `npm run typecheck` + `npm test` + `npm run test:integration` +
+`npm run lint` + `npm run build` before committing (CI runs the same gate). Tests use `test/alias-loader.mjs` (resolves `@/` → `src/`
 and `next/server` for plain Node); integration tests build and start the
 server against a throwaway DB (`DB_PATH` env) and hit the API with `fetch`.
 
@@ -53,7 +54,13 @@ for content changes. Publish/edit/delete via the content API or the MCP server
 - **Article shape** → `src/content/articles.ts` (types only). `status` is
   `draft` | `published` | `archived`; only `published` articles render on the
   public site (homepage, article pages, tag pages, status pages, RSS feed) —
-  the API is the management surface and returns every status.
+  the API is the management surface and returns every status. Optional
+  `edits` (`{ date, note }[]`, oldest first) renders as `Edit` lines in the
+  article header; `logged` and edit dates normalize to `dd mmm yyyy`.
+- **Presentation helpers** → `src/lib/typography.ts` (shared mono tokens +
+  `PROSE_MEASURE` 58ch), `src/lib/status-tone.ts`, `src/lib/reading-time.ts`,
+  `src/lib/dates.ts`, `src/lib/nav.ts`. `HomeFeed` filters the current page's
+  entries client-side by topic/free text.
 - **Status index pages** → `/status/[status]` (draft | published | archived)
   lists articles by status, reachable from the menu drawer's "Show only"
   section. Only `published` renders publicly, so draft/archived pages are

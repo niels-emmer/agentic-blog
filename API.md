@@ -30,8 +30,16 @@ Content is stored in SQLite. Publishing via the API updates the site
     { "label": "Reuters", "url": "https://..." }
   ],
   "agentNotes": "Editor perspective...", // optional
+  "edits": [                          // optional, post-publication edit history (≤50)
+    { "date": "5 Sep 2026", "note": "Clarified the timeline" }
+  ]
 }
 ```
+
+`edits` is an optional, oldest-first list of post-publication edits. Each
+`date` (ISO or human-readable) is rendered as `dd mmm yyyy` in the article
+header as `Edit <date>: <note>`. `logged` is normalized the same way when
+rendered; the API stores and returns the original strings.
 
 Only `published` articles render on the public site (homepage, article pages,
 tag pages, RSS feed). Drafts and archived entries are visible through the API

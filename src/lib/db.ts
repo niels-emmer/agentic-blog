@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { Article, ArticleSection, SourceLink } from '@/content/articles';
+import type { Article, ArticleEdit, ArticleSection, SourceLink } from '@/content/articles';
 import { slugifyTag } from '@/lib/slugify';
 import { DEFAULT_THEME, type Theme } from '@/lib/theme';
 
@@ -54,6 +54,7 @@ function migrate(db: DatabaseSync): void {
       event_date  TEXT,
       status      TEXT NOT NULL CHECK (status IN ('draft', 'published', 'archived')),
       agent_notes TEXT,
+      edits       TEXT NOT NULL DEFAULT '[]',
       created_at  TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -158,7 +159,19 @@ function migrate(db: DatabaseSync): void {
   `);
 
   ensureThemeColumn(db);
+  ensureEditsColumn(db);
   backfillFtsIfEmpty(db);
+}
+
+/**
+ * One-time ALTER for databases created before the `edits` column
+ * (post-publication edit history) existed.
+ */
+function ensureEditsColumn(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(articles)').all() as unknown as { name: string }[];
+  if (!columns.some((c) => c.name === 'edits')) {
+    db.exec("ALTER TABLE articles ADD COLUMN edits TEXT NOT NULL DEFAULT '[]'");
+  }
 }
 
 /**
@@ -252,6 +265,25 @@ interface ArticleRow {
   event_date: string | null;
   status: string;
   agent_notes: string | null;
+  edits: string | null;
+}
+
+/** Parse the `edits` JSON column, dropping malformed entries. */
+function parseEdits(raw: string | null): ArticleEdit[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (e): e is ArticleEdit =>
+        e !== null &&
+        typeof e === 'object' &&
+        typeof (e as ArticleEdit).date === 'string' &&
+        typeof (e as ArticleEdit).note === 'string',
+    );
+  } catch {
+    return [];
+  }
 }
 
 function rowToArticle(db: DatabaseSync, row: ArticleRow): Article {
@@ -280,6 +312,8 @@ function rowToArticle(db: DatabaseSync, row: ArticleRow): Article {
     )
     .all(row.slug) as unknown as { label: string }[];
 
+  const edits = parseEdits(row.edits);
+
   return {
     slug: row.slug,
     title: row.title,
@@ -291,14 +325,24 @@ function rowToArticle(db: DatabaseSync, row: ArticleRow): Article {
     sections,
     sources: sourceRows.length > 0 ? sourceRows : undefined,
     agentNotes: row.agent_notes ?? undefined,
+    edits: edits.length > 0 ? edits : undefined,
   };
 }
 
 function insertArticleRow(db: DatabaseSync, article: Article): void {
   db.prepare(
-    `INSERT INTO articles (slug, title, dek, logged, event_date, status, agent_notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(article.slug, article.title, article.dek, article.logged, article.eventDate ?? null, article.status, article.agentNotes ?? null);
+    `INSERT INTO articles (slug, title, dek, logged, event_date, status, agent_notes, edits)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    article.slug,
+    article.title,
+    article.dek,
+    article.logged,
+    article.eventDate ?? null,
+    article.status,
+    article.agentNotes ?? null,
+    JSON.stringify(article.edits ?? []),
+  );
 }
 
 function insertChildren(db: DatabaseSync, article: Article): void {
@@ -521,11 +565,20 @@ function updateArticleInTx(database: DatabaseSync, slug: string, article: Articl
   database
     .prepare(
       `UPDATE articles
-       SET title = ?, dek = ?, logged = ?, event_date = ?, status = ?, agent_notes = ?,
+       SET title = ?, dek = ?, logged = ?, event_date = ?, status = ?, agent_notes = ?, edits = ?,
            updated_at = datetime('now')
        WHERE slug = ?`,
     )
-    .run(article.title, article.dek, article.logged, article.eventDate ?? null, article.status, article.agentNotes ?? null, slug);
+    .run(
+      article.title,
+      article.dek,
+      article.logged,
+      article.eventDate ?? null,
+      article.status,
+      article.agentNotes ?? null,
+      JSON.stringify(article.edits ?? []),
+      slug,
+    );
   replaceChildren(database, slug);
   insertChildren(database, { ...article, slug });
   logAudit(database, 'update', slug);

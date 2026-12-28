@@ -173,6 +173,15 @@ const articleSchema = z.object({
     )
     .max(50)
     .optional(),
+  edits: z
+    .array(
+      z.object({
+        date: z.string().min(1).max(100),
+        note: z.string().min(1).max(200),
+      }),
+    )
+    .max(50)
+    .optional(),
   agentNotes: z.string().max(10_000).optional(),
 });
 

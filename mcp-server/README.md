@@ -83,7 +83,8 @@ automatically via `tools/list` — no manual tool registration needed.
 
 The authoritative tool schemas are served by the server itself (`tools/list`
 returns each tool's input schema). The `article` input shape matches the
-content API — see [`../API.md`](../API.md) for the field reference.
+content API — see [`../API.md`](../API.md) for the field reference (includes
+the optional `edits` array of `{ date, note }` post-publication edits).
 
 ## Smoke test
 

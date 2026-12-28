@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import type { Article } from '@/content/articles';
 
 /**
  * Integration layer: builds (via `npm run test:integration`) and starts the
@@ -39,7 +40,7 @@ function authHeaders(extra: Record<string, string> = {}): Record<string, string>
   return { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...extra };
 }
 
-const sample = {
+const sample: Omit<Article, 'slug'> = {
   title: 'Integration test entry',
   dek: 'Created through the HTTP API',
   logged: '2026-09-15',
@@ -127,6 +128,36 @@ test('POST creates an article, GET/PATCH/DELETE round-trip', async () => {
   assert.equal(deleted.status, 200);
   const gone = await fetch(`${BASE}/api/articles/${slug}`, { headers: authHeaders() });
   assert.equal(gone.status, 404);
+});
+
+test('edits round-trip through the API and render on the article page', async () => {
+  const created = await fetch(`${BASE}/api/articles`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      ...sample,
+      title: 'Edits roundtrip test',
+      logged: '2026-09-20',
+      edits: [{ date: '2026-09-21', note: 'Corrected a date' }],
+    }),
+  });
+  assert.equal(created.status, 201);
+  const slug = 'edits-roundtrip-test';
+
+  const got = await fetch(`${BASE}/api/articles/${slug}`, { headers: authHeaders() });
+  assert.equal(got.status, 200);
+  const body = (await got.json()) as {
+    article: { edits?: { date: string; note: string }[] };
+  };
+  assert.deepEqual(body.article.edits, [{ date: '2026-09-21', note: 'Corrected a date' }]);
+
+  const page = await fetch(`${BASE}/articles/${slug}`);
+  assert.equal(page.status, 200);
+  const html = (await page.text()).replace(/<!-- -->/g, '');
+  assert.match(html, /Logged 20 Sep 2026/);
+  assert.match(html, /min read/);
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text, /Edit 21 Sep 2026: Corrected a date/);
 });
 
 test('POST rejects invalid bodies with 400', async () => {
@@ -832,7 +863,7 @@ test('POST /api/hero-images accepts a raw binary upload and serves it publicly',
   const res = await fetch(`${BASE}/api/hero-images`, {
     method: 'POST',
     headers: { ...authHeaders(), 'content-type': 'image/png' },
-    body: png,
+    body: new Uint8Array(png),
   });
   assert.equal(res.status, 201);
   const body = (await res.json()) as {
@@ -868,7 +899,7 @@ test('POST /api/hero-images requires auth (401)', async () => {
   const res = await fetch(`${BASE}/api/hero-images`, {
     method: 'POST',
     headers: { 'content-type': 'image/png' },
-    body: png,
+    body: new Uint8Array(png),
   });
   assert.equal(res.status, 401);
 });
@@ -910,7 +941,7 @@ test('DELETE /api/hero-images/{id} removes an image and 404s on unknown', async 
   const created = await fetch(`${BASE}/api/hero-images`, {
     method: 'POST',
     headers: { ...authHeaders(), 'content-type': 'image/png' },
-    body: png,
+    body: new Uint8Array(png),
   });
   const { heroImage } = (await created.json()) as { heroImage: { id: number } };
 
@@ -939,7 +970,7 @@ test('uploaded hero images join the page rotation', async () => {
   const created = await fetch(`${BASE}/api/hero-images`, {
     method: 'POST',
     headers: { ...authHeaders(), 'content-type': 'image/png' },
-    body: png,
+    body: new Uint8Array(png),
   });
   assert.equal(created.status, 201);
 

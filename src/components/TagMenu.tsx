@@ -6,15 +6,20 @@ import { createPortal } from 'react-dom';
 
 import type { TagEntry } from '@/content/tags';
 import type { SearchResult } from '@/lib/db';
+import { STATUS_LINKS, filterTags } from '@/lib/nav';
+import { MONO_KICKER } from '@/lib/typography';
+
+const statusLabel: Record<SearchResult['status'], string> = {
+  draft: 'Draft',
+  published: 'Published',
+  archived: 'Archived',
+};
 
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 250;
 
-const statusLabel: Record<SearchResult['status'], string> = {
-  draft: 'draft',
-  published: 'published',
-  archived: 'archived',
-};
+/** Shared pill style for the menu's filter/tag links. */
+const pillClass = `${MONO_KICKER} focus-ring rounded-full border border-rule px-3 py-1 normal-case tracking-normal text-muted transition hover:border-signal/40 hover:text-signal`;
 
 /**
  * Wrap the earliest query-term match in a <mark> (styled as the accent
@@ -46,10 +51,12 @@ function highlight(text: string, query: string): ReactNode {
 export function TagMenu({ tags }: { tags: TagEntry[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [tagQuery, setTagQuery] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState(false);
 
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
+  const visibleTags = filterTags(tags, tagQuery);
 
   // Debounced search: fetch /api/search once the user pauses typing, abort
   // the in-flight request when the query changes or the drawer closes.
@@ -84,6 +91,7 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
   function close() {
     setOpen(false);
     setQuery('');
+    setTagQuery('');
     setResults(null);
     setError(false);
   }
@@ -95,7 +103,7 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
         onClick={() => setOpen(true)}
         aria-label="Open menu"
         aria-expanded={open}
-        className="flex flex-col justify-center gap-1.5 p-2 text-muted transition hover:text-signal"
+        className="focus-ring flex flex-col justify-center gap-1.5 rounded p-2 text-muted transition hover:text-signal"
       >
         <span className="block h-px w-5 bg-current" />
         <span className="block h-px w-5 bg-current" />
@@ -111,40 +119,27 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
               onClick={close}
               className="absolute inset-0 bg-ink/70"
             />
-            <aside className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col border-l border-white/10 bg-ink px-6 py-6 sm:px-8">
+            <aside className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col border-l border-rule bg-ink px-6 py-6 sm:px-8">
               <div className="flex items-center justify-end">
                 <button
                   type="button"
                   onClick={close}
                   aria-label="Close menu"
-                  className="text-muted transition hover:text-signal"
+                  className="focus-ring rounded text-muted transition hover:text-signal"
                 >
                   ✕
                 </button>
               </div>
 
               <div className="mt-6">
-                <h2 className="font-mono text-xs uppercase tracking-[0.3em] text-muted">Search</h2>
+                <h2 className={`${MONO_KICKER} text-muted`}>Search</h2>
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search the log…"
-                  className="mt-3 w-full rounded-full border border-white/10 bg-transparent px-4 py-2 font-mono text-sm text-paper placeholder:text-muted/60 focus:border-signal/40 focus:outline-none"
+                  placeholder="Search the site…"
+                  className="focus-ring mt-3 w-full rounded-full border border-white/10 bg-transparent px-4 py-2 font-mono text-sm text-paper placeholder:text-muted-dim focus:border-signal/40 focus:outline-none"
                 />
-              </div>
-
-              <div className="mt-6">
-                <h2 className="font-mono text-xs uppercase tracking-[0.3em] text-muted">Show only</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Link
-                    href="/status/published"
-                    onClick={close}
-                    className="rounded-full border border-white/10 px-3 py-1 font-mono text-xs text-muted transition hover:border-signal/40 hover:text-signal"
-                  >
-                    Published
-                  </Link>
-                </div>
               </div>
 
               <div className="mt-4 flex-1 overflow-y-auto">
@@ -162,7 +157,7 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
                           <Link
                             href={`/articles/${result.slug}`}
                             onClick={close}
-                            className="group block"
+                            className="group block focus-ring rounded"
                           >
                             <div className="flex items-center gap-2 font-mono text-xs text-muted">
                               <span>{result.logged}</span>
@@ -181,18 +176,44 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
                   )
                 ) : (
                   <>
-                    <h2 className="font-mono text-xs uppercase tracking-[0.3em] text-muted">Tags</h2>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {tags.map((tag) => (
-                        <Link
-                          key={tag.slug}
-                          href={`/tags/${tag.slug}`}
-                          onClick={close}
-                          className="rounded-full border border-white/10 px-3 py-1 font-mono text-xs text-muted transition hover:border-signal/40 hover:text-signal"
-                        >
-                          {tag.label}
-                        </Link>
-                      ))}
+                    <div className="mt-6">
+                      <h2 className={`${MONO_KICKER} text-muted`}>Show only</h2>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {STATUS_LINKS.map((link) => (
+                          <Link key={link.href} href={link.href} onClick={close} className={pillClass}>
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-6">
+                      <h2 className={`${MONO_KICKER} text-muted`}>Tags</h2>
+                      <input
+                        type="text"
+                        value={tagQuery}
+                        onChange={(e) => setTagQuery(e.target.value)}
+                        placeholder="Filter tags…"
+                        aria-label="Filter tags"
+                        className="focus-ring mt-3 w-full rounded-full border border-white/10 bg-transparent px-4 py-2 font-mono text-sm text-paper placeholder:text-muted-dim focus:border-signal/40 focus:outline-none"
+                      />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {visibleTags.map((tag) => (
+                          <Link
+                            key={tag.slug}
+                            href={`/tags/${tag.slug}`}
+                            onClick={close}
+                            className={pillClass}
+                          >
+                            {tag.label}
+                          </Link>
+                        ))}
+                        {visibleTags.length === 0 && (
+                          <p className="font-mono text-xs text-muted">
+                            No tags match “{tagQuery}”.
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}

@@ -21,6 +21,9 @@ const LIMITS = {
   sourceLabel: 200,
   sourceUrl: 2_000,
   maxSources: 50,
+  maxEdits: 50,
+  editDate: 100,
+  editNote: 200,
 } as const;
 
 export type ValidationResult =
@@ -185,6 +188,31 @@ export function validateArticle(input: unknown, opts: { requireSlug: boolean }):
     else if (o.agentNotes.length > LIMITS.agentNotes) errors.push(`agentNotes must be at most ${LIMITS.agentNotes} characters`);
   }
 
+  // edits (optional, post-publication edit history)
+  if (o.edits !== undefined) {
+    if (!Array.isArray(o.edits)) {
+      errors.push('edits must be an array');
+    } else if (o.edits.length > LIMITS.maxEdits) {
+      errors.push(`edits must have at most ${LIMITS.maxEdits} entries`);
+    } else {
+      for (const edit of o.edits) {
+        if (typeof edit !== 'object' || edit === null) {
+          errors.push('each edit needs date and note strings');
+          break;
+        }
+        const e = edit as Record<string, unknown>;
+        if (!isNonEmptyString(e.date) || e.date.trim().length > LIMITS.editDate) {
+          errors.push(`each edit date must be a non-empty string of at most ${LIMITS.editDate} characters`);
+          break;
+        }
+        if (!isNonEmptyString(e.note) || e.note.trim().length > LIMITS.editNote) {
+          errors.push(`each edit note must be a non-empty string of at most ${LIMITS.editNote} characters`);
+          break;
+        }
+      }
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
 
   return {
@@ -205,6 +233,12 @@ export function validateArticle(input: unknown, opts: { requireSlug: boolean }):
         ? (o.sources as { label: string; url: string }[]).map((s) => ({
             label: s.label.trim(),
             url: s.url.trim(),
+          }))
+        : undefined,
+      edits: o.edits
+        ? (o.edits as { date: string; note: string }[]).map((e) => ({
+            date: e.date.trim(),
+            note: e.note.trim(),
           }))
         : undefined,
       agentNotes: o.agentNotes as string | undefined,

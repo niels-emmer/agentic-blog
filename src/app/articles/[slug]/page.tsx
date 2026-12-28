@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { ArticleBody, statusLabel } from '@/components/ArticleBody';
+import { ArticleBody } from '@/components/ArticleBody';
 import { HeroVisual } from '@/components/HeroVisual';
+import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 import { PageHero } from '@/components/PageHero';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { getArticle, getSiteConfig } from '@/lib/db';
+import { formatLogDate } from '@/lib/dates';
+import { readingTimeMinutes } from '@/lib/reading-time';
+import { statusTone } from '@/lib/status-tone';
+import { MONO_LABEL, MONO_PILL } from '@/lib/typography';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,25 +38,32 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     notFound();
   }
 
+  const tone = statusTone(article.status);
+  const minutes = readingTimeMinutes(article.sections);
+
   return (
     <div className="relative isolate flex min-h-screen flex-col bg-ink">
       <HeroVisual />
       <SiteHeader overlay />
       <main className="flex-1">
         <PageHero
-          kicker={statusLabel[article.status]}
+          kicker="Article"
           title={article.title}
           subtitle={article.dek}
+          breadcrumb={<PageBreadcrumb href="/" label="Home" />}
+          meta={
+            <>
+              <span className={`${MONO_PILL} inline-flex items-center gap-1.5 py-0.5 ${tone.pill}`}>
+                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                {tone.label}
+              </span>
+              <span className={`${MONO_LABEL} text-muted`}>Logged {formatLogDate(article.logged)}</span>
+              <span className={`${MONO_LABEL} text-muted`}>{minutes} min read</span>
+            </>
+          }
+          compact
         />
-        <ArticleBody article={article} />
-        <div className="mx-auto max-w-3xl px-6 pb-8 sm:px-10">
-          <Link
-            href={`/feedback?article=${article.slug}`}
-            className="font-mono text-xs text-muted transition hover:text-signal"
-          >
-            Send feedback about this article →
-          </Link>
-        </div>
+        <ArticleBody article={article} feedbackSlug={article.slug} />
       </main>
       <SiteFooter />
     </div>

@@ -15,7 +15,7 @@ process.env.SEED_SAMPLE = '1';
 
 const db = await import('@/lib/db');
 
-const sample = {
+const sample: Article = {
   slug: 'test-entry',
   title: 'Test entry',
   dek: 'A dek',
@@ -405,6 +405,40 @@ test('FTS index stays in sync across update and delete', () => {
 
   db.deleteArticle('search-sync');
   assert.ok(!db.searchArticles('syncnewterm').some((r) => r.slug === 'search-sync'), 'deleted article must not match');
+});
+
+test('edits persist through create, update and import', () => {
+  db.createArticle({
+    ...sample,
+    slug: 'edits-entry',
+    edits: [{ date: '2026-09-05', note: 'Fixed a date' }],
+  });
+  assert.deepEqual(db.getArticle('edits-entry')?.edits, [
+    { date: '2026-09-05', note: 'Fixed a date' },
+  ]);
+
+  db.updateArticle('edits-entry', {
+    ...sample,
+    slug: 'edits-entry',
+    edits: [{ date: '2026-09-06', note: 'Added a source' }],
+  });
+  assert.deepEqual(db.getArticle('edits-entry')?.edits, [
+    { date: '2026-09-06', note: 'Added a source' },
+  ]);
+
+  db.importArticles(
+    [
+      {
+        ...sample,
+        slug: 'edits-import',
+        edits: [{ date: '2026-09-07', note: 'Imported edit' }],
+      },
+    ],
+    { deleteMissing: false },
+  );
+  assert.deepEqual(db.getArticle('edits-import')?.edits, [
+    { date: '2026-09-07', note: 'Imported edit' },
+  ]);
 });
 
 // NOTE: this test must stay last in the file — deleteMissing: true wipes every
