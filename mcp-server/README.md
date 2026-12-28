@@ -80,11 +80,14 @@ automatically via `tools/list` — no manual tool registration needed.
 | `add_hero_image` | Add an image to the hero rotation stack. Provide a `url` (http/https — SSRF-guarded) or base64 `data` (+ optional `name`). Validated, resized to ≤1920px, re-encoded to webp, metadata stripped. Served at `/hero-images/{id}` |
 | `list_hero_images` | List hero image metadata (id, name, dimensions, size, createdAt) |
 | `delete_hero_image` | Permanently remove a hero image by `id`. Irreversible — confirm with the human first |
+| `get_knowledge_graph` | Fetch the knowledge graph: published articles and tags as nodes plus edges (tag membership, explicit relations) |
+| `get_insights` | Fetch insights over published articles: activity heatmap (tag × month counts), timeline (dated articles), and per-tag velocity |
 
 The authoritative tool schemas are served by the server itself (`tools/list`
 returns each tool's input schema). The `article` input shape matches the
 content API — see [`../API.md`](../API.md) for the field reference (includes
-the optional `edits` array of `{ date, note }` post-publication edits).
+the optional `edits` array of `{ date, note }` post-publication edits and the
+optional `relations` array of `{ type, targetSlug, note? }` links).
 
 ## Smoke test
 

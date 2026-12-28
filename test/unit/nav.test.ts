@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { STATUS_LINKS, filterTags } from '@/lib/nav';
+import { EXPLORE_LINKS, STATUS_LINKS, filterTags } from '@/lib/nav';
 
 test('STATUS_LINKS points at the published status route', () => {
   assert.deepEqual(
@@ -26,4 +26,15 @@ test('filterTags returns the full list for a blank query and an empty list for n
   assert.deepEqual(filterTags(tags, ''), tags);
   assert.deepEqual(filterTags(tags, '   '), tags);
   assert.deepEqual(filterTags(tags, 'zeta'), []);
+});
+
+test('EXPLORE_LINKS lists the discovery destinations', () => {
+  assert.deepEqual(
+    EXPLORE_LINKS.map((link) => link.href),
+    ['/insights', '/graph', '/threads'],
+  );
+  assert.deepEqual(
+    EXPLORE_LINKS.map((link) => link.label),
+    ['Insights', 'Graph', 'Threads'],
+  );
 });

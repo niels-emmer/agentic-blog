@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 
 import type { TagEntry } from '@/content/tags';
 import type { SearchResult } from '@/lib/db';
-import { STATUS_LINKS, filterTags } from '@/lib/nav';
+import { EXPLORE_LINKS, STATUS_LINKS, filterTags } from '@/lib/nav';
 import { MONO_KICKER } from '@/lib/typography';
 
 const statusLabel: Record<SearchResult['status'], string> = {
@@ -176,6 +176,17 @@ export function TagMenu({ tags }: { tags: TagEntry[] }) {
                   )
                 ) : (
                   <>
+                    <div className="mt-6">
+                      <h2 className={`${MONO_KICKER} text-muted`}>Explore</h2>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {EXPLORE_LINKS.map((link) => (
+                          <Link key={link.href} href={link.href} onClick={close} className={pillClass}>
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+
                     <div className="mt-6">
                       <h2 className={`${MONO_KICKER} text-muted`}>Show only</h2>
                       <div className="mt-3 flex flex-wrap gap-2">

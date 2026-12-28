@@ -94,6 +94,9 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
+    if (message.startsWith('relation target does not exist:')) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
     throw error;
   }
   return NextResponse.json({ article: getArticle(result.value.slug) }, { status: 201 });

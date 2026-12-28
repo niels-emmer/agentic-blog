@@ -51,7 +51,9 @@ repository layer — no static content module, no build-time data:
   open, and seeds the site config. A fresh database starts **empty**;
   `SEED_SAMPLE=1` seeds one generic sample entry. Exposes `getAllArticles`,
   `getArticle`, `createArticle`, `updateArticle` (full replace),
-  `deleteArticle`, `importArticles` (merge-by-slug, transactional), plus
+  `deleteArticle`, `importArticles` (merge-by-slug, transactional, two-pass
+  for forward relation references), `getRelationsForArticle`,
+  `getAllRelations`, plus
   `getSiteConfig` / `updateSiteConfig` (partial merge) for the single
   `site_config` row, `createFeedback` / `listFeedback` /
   `updateFeedbackStatus` for the `feedback` table, and
@@ -60,9 +62,11 @@ repository layer — no static content module, no build-time data:
 - **Content model** — `Article` (see `src/content/articles.ts`): `slug`,
   `title`, `dek`, `logged`, optional `eventDate`, `status` (`draft` |
   `published` | `archived`), non-empty `tags` and `sections`, optional
-  `sources`, `agentNotes` and `edits` (oldest-first post-publication edit
+  `sources`, `agentNotes`, `edits` (oldest-first post-publication edit
   history `{ date, note }[]`, stored as a JSON column with an ALTER guard for
-  existing DBs). Only `published` articles render on the public
+  existing DBs) and `relations` (`{ type, targetSlug, note? }[]`, stored in
+  the `relations` table with FK cascade and UNIQUE/CHECK guards; wire shape is
+  authored/outgoing only). Only `published` articles render on the public
   site (homepage, article pages, tag pages, status pages, RSS feed); the API
   is the management surface and returns every status.
 - **Site config** — a single `site_config` row (seeded with generic
@@ -98,14 +102,20 @@ repository layer — no static content module, no build-time data:
   `slugifyTag` lives in `src/lib/slugify.ts` (shared with the DB layer and
   API validation).
 - **Components** (`EntryCard`/`ArticleCard`, `HomeFeed`, `ArticleBody`,
-  `SiteHeader`, `SiteFooter`, `TagMenu`, `HeroVisual`, `PageHero`,
-  `PageBreadcrumb`, `Pagination`, `FeedbackForm`) render over the `Article`
-  shape. `HomeFeed`, `TagMenu` and `FeedbackForm` are client components and
+  `RelationThread`, `SiteHeader`, `PrimaryNav`, `SiteFooter`, `TagMenu`,
+  `HeroVisual`, `PageHero`, `PageBreadcrumb`, `Pagination`, `FeedbackForm`,
+  `TagHeatmap`, `ArticleTimeline`, `KnowledgeGraph`) render over the
+  `Article` shape. `HomeFeed`, `TagMenu` and `FeedbackForm` are client components and
   receive their data as props from server components (the client bundle never
   touches the database). Shared presentation helpers: `src/lib/typography.ts`
   (mono labels + 58ch prose measure), `src/lib/status-tone.ts`,
-  `src/lib/reading-time.ts`, `src/lib/dates.ts` (`formatLogDate`), and
-  `src/lib/nav.ts` (`STATUS_LINKS`, `filterTags`).
+  `src/lib/reading-time.ts`, `src/lib/dates.ts` (`formatLogDate`, month
+  helpers), `src/lib/nav.ts` (`EXPLORE_LINKS`, `STATUS_LINKS`, `filterTags`),
+  and the discovery builders `src/lib/insights.ts` / `src/lib/graph.ts`
+  (with client-safe types in `graph-types.ts` and layout maths in
+  `timeline-layout.ts` / `heatmap-color.ts`). `/threads`, `/insights` and
+  `/graph` render from those; `GET /api/insights` and `GET /api/graph` are
+  token-gated and cover published articles only.
 - **Content API** — `src/app/api/articles/route.ts` and
   `src/app/api/articles/[slug]/route.ts` expose GET/POST/PATCH/DELETE;
   `src/app/api/site-config/route.ts` exposes GET/PATCH for site config;
@@ -144,7 +154,7 @@ repository layer — no static content module, no build-time data:
   `get_article`, `search_articles`, `get_site_config`, `update_site_config`,
   `export_content`, `import_content`, `list_feedback`,
   `update_feedback_status`, `add_hero_image`, `list_hero_images`,
-  `delete_hero_image`) over Streamable HTTP. It is a thin HTTP
+  `delete_hero_image`, `get_knowledge_graph`, `get_insights`) over Streamable HTTP. It is a thin HTTP
   client over the content API. Env vars: `CONTENT_API_URL`,
   `CONTENT_API_TOKEN`, `MCP_TOKEN` (mandatory on non-loopback binds — fail
   closed), `MCP_HOST`, `MCP_PORT`, `MCP_ALLOWED_HOSTS` (DNS-rebinding
@@ -195,7 +205,7 @@ styles, the API itself). Content lives in SQLite (exportable via
 
 - The API validates the `Article` shape on write: `title`, `dek`, `logged`,
   `status`, non-empty `tags` and `sections` are required; `eventDate`,
-  `sources`, `agentNotes`, `edits` are optional. `slug` must match `^[a-z0-9-]+$` and
+  `sources`, `agentNotes`, `edits`, `relations` are optional. `slug` must match `^[a-z0-9-]+$` and
   is derived from the title on create if omitted.
 - `status` (`draft` / `published` / `archived`) controls public visibility:
   only `published` articles render on the site. Drafts and archived entries

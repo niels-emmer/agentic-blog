@@ -63,9 +63,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     );
   }
 
-  const updated = updateArticle(slug, result.value);
-  if (!updated) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  try {
+    const updated = updateArticle(slug, result.value);
+    if (!updated) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.startsWith('relation target does not exist:')) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    throw error;
   }
   return NextResponse.json({ article: getArticle(slug) });
 }

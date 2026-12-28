@@ -54,7 +54,8 @@ git push, no rebuild.
   `get_article`, `search_articles`, `get_site_config`,
   `update_site_config`, `export_content`, `import_content`,
   `list_feedback`, `update_feedback_status`, `add_hero_image`,
-  `list_hero_images`, `delete_hero_image`. See
+  `list_hero_images`, `delete_hero_image`, `get_knowledge_graph`,
+  `get_insights`. See
   [`mcp-server/README.md`](mcp-server/README.md).
 - **Direct HTTP:** the content API — articles (`GET/POST/PATCH/DELETE
   /api/articles`, `GET/PATCH/DELETE /api/articles/{slug}`), site config
@@ -62,7 +63,8 @@ git push, no rebuild.
   `POST /api/import`), feedback (`POST /api/feedback` public;
   `GET /api/feedback`, `PATCH /api/feedback/{id}` token-gated), and hero
   images (`POST/GET /api/hero-images`, `DELETE /api/hero-images/{id}`,
-  public bytes at `/hero-images/{id}`) — bearer-token auth. See
+  public bytes at `/hero-images/{id}`), graph (`GET /api/graph`) and
+  insights (`GET /api/insights`) — bearer-token auth. See
   [`API.md`](API.md) and the machine-readable OpenAPI spec at
   `/openapi.json` (local dev: `http://localhost:3000/openapi.json`).
 
@@ -119,6 +121,22 @@ debounced inline results, backed by a SQLite FTS5 full-text index (zero new
 dependencies). Public search (`GET /api/search`) covers **published**
 articles only; the token-gated `q` param on `GET /api/articles` searches
 every status for content management. See [`API.md`](API.md).
+
+## Discovery features
+
+- **Relations and threads** — articles can link to each other with
+  `relations` (`corroborates` / `escalates` / `contradicts` / `relates`);
+  detail pages show a Thread block and `/threads` indexes every link. Links
+  are validated against existing articles (dangling targets 400) and resolved
+  in both directions at read time.
+- **Insights** — `/insights` (and token-gated `GET /api/insights`) render an
+  activity heatmap of top tags by month, an article timeline, and per-tag
+  velocity over published articles.
+- **Knowledge graph** — `/graph` (and token-gated `GET /api/graph`) renders
+  published articles and tags as a zero-dependency force-layout graph with a
+  searchable adjacency list on narrow screens.
+- **Navigation** — `src/lib/nav.ts` is the single registry for the desktop
+  inline nav (`PrimaryNav`) and the drawer's Explore links.
 
 ## Scaffolding a new site
 

@@ -1,15 +1,20 @@
 import Link from 'next/link';
 
 import type { Article } from '@/content/articles';
+import { RelationThread } from '@/components/RelationThread';
 import { slugifyTag } from '@/content/tags';
+import type { RelationEdge } from '@/lib/db';
 import { formatLogDate } from '@/lib/dates';
 import { KICKER_TONE, MONO_KICKER, MONO_LABEL, MONO_PILL, PROSE_MEASURE } from '@/lib/typography';
 
 export function ArticleBody({
   article,
+  relations,
   feedbackSlug,
 }: {
   article: Article;
+  /** Relational links touching this article (both directions). */
+  relations?: RelationEdge[];
   /** When set, renders the right-aligned feedback link above Sources. */
   feedbackSlug?: string;
 }) {
@@ -87,6 +92,15 @@ export function ArticleBody({
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {relations && relations.length > 0 && (
+          <section className="mt-8 border-t border-rule pt-8">
+            <h2 className="font-display text-xl font-medium text-muted">Thread</h2>
+            <div className="mt-4">
+              <RelationThread relations={relations} />
+            </div>
           </section>
         )}
       </div>

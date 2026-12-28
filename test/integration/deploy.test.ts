@@ -179,5 +179,7 @@ test('deployed MCP server answers tools/list with the MCP token', async () => {
   const result = list.body as { result?: { tools?: { name: string }[] } } | null;
   const names = result?.result?.tools?.map((t) => t.name) ?? [];
   assert.ok(names.includes('publish_article'), 'tools/list must include publish_article');
+  assert.ok(names.includes('get_knowledge_graph'), 'tools/list must include get_knowledge_graph');
+  assert.ok(names.includes('get_insights'), 'tools/list must include get_insights');
   assert.ok(names.includes('update_site_config'));
 });

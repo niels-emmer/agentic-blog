@@ -173,6 +173,16 @@ const articleSchema = z.object({
     )
     .max(50)
     .optional(),
+  relations: z
+    .array(
+      z.object({
+        type: z.enum(['corroborates', 'escalates', 'contradicts', 'relates']),
+        targetSlug: z.string().regex(/^[a-z0-9-]+$/).max(100),
+        note: z.string().max(1_000).optional(),
+      }),
+    )
+    .max(50)
+    .optional(),
   edits: z
     .array(
       z.object({
@@ -449,6 +459,32 @@ function createServer() {
           },
         ],
       };
+    },
+  );
+
+  server.registerTool(
+    'get_knowledge_graph',
+    {
+      title: 'Get knowledge graph',
+      description:
+        'Fetch the knowledge graph: every published article and tag as nodes, plus edges for tag membership and explicit relations between articles. Nodes carry an id, kind (article|tag), label, and for article nodes the slug/status/logged.',
+    },
+    async () => {
+      const data = await api('/api/graph');
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    },
+  );
+
+  server.registerTool(
+    'get_insights',
+    {
+      title: 'Get insights',
+      description:
+        'Fetch insights over published articles: the activity heatmap (tag × month entry counts), the timeline (every dated article with its ISO date, status, and tags), and per-tag velocity (first/last seen month, total count, and the count in the last 3 months of the dataset).',
+    },
+    async () => {
+      const data = await api('/api/insights');
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     },
   );
 

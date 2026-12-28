@@ -32,6 +32,9 @@ Content is stored in SQLite. Publishing via the API updates the site
   "agentNotes": "Editor perspective...", // optional
   "edits": [                          // optional, post-publication edit history (≤50)
     { "date": "5 Sep 2026", "note": "Clarified the timeline" }
+  ],
+  "relations": [                      // optional authored links to other articles (≤50)
+    { "type": "corroborates", "targetSlug": "other-article", "note": "Same pattern" }
   ]
 }
 ```
@@ -40,6 +43,14 @@ Content is stored in SQLite. Publishing via the API updates the site
 `date` (ISO or human-readable) is rendered as `dd mmm yyyy` in the article
 header as `Edit <date>: <note>`. `logged` is normalized the same way when
 rendered; the API stores and returns the original strings.
+
+`relations` is an optional, authored (outgoing) list of links to other
+articles. `type` is one of `corroborates`, `escalates`, `contradicts`,
+`relates`; `targetSlug` must reference an existing article at write time
+(dangling targets are rejected with `400` and the write rolls back). A link is
+stored once; the inverse is resolved at read time and shown on the target's
+page and `/threads`. `PATCH` full-replaces the outgoing set; incoming links
+authored by other articles are preserved.
 
 Only `published` articles render on the public site (homepage, article pages,
 tag pages, RSS feed). Drafts and archived entries are visible through the API
@@ -363,6 +374,34 @@ Serves the stored image bytes. **Public by design** — the site renders these
 as page backgrounds. Long-lived cache header (images are immutable once
 stored).
 
+## GET /api/graph
+
+Token-gated knowledge graph over **published** articles: article and tag nodes
+plus edges for tag membership and explicit relations.
+
+```bash
+curl -H "Authorization: Bearer $CONTENT_API_TOKEN" \
+  http://localhost:3000/api/graph
+```
+
+Response: `200 { nodes: [{ id, kind: "article" | "tag", label, slug?, logged?, status? }],
+edges: [{ source, target, relation? }] }`. Also rendered at `/graph`.
+
+## GET /api/insights
+
+Token-gated insights over **published** articles: the activity heatmap
+(tag × month entry counts), the timeline (every dated article with ISO date,
+status, tags), and per-tag velocity (first/last seen month, total count, and
+the count in the last 3 months of the dataset).
+
+```bash
+curl -H "Authorization: Bearer $CONTENT_API_TOKEN" \
+  http://localhost:3000/api/insights
+```
+
+Response: `200 { heatmap: { cells, tags, months }, timeline: [...], velocity: [...] }`.
+Also rendered at `/insights`.
+
 ## Errors
 
 | Status | Meaning |
@@ -382,6 +421,7 @@ The preferred way for agents to publish/edit is the MCP server, which wraps
 this API with discoverable tools (`list_articles`, `get_article`,
 `search_articles`, `publish_article`, `update_article`, `delete_article`,
 `get_site_config`, `update_site_config`, `export_content`, `import_content`,
-`list_feedback`, `update_feedback_status`).
+`list_feedback`, `update_feedback_status`, `get_knowledge_graph`,
+`get_insights`, and the hero-image tools).
 See [`mcp-server/README.md`](mcp-server/README.md) for setup and connection
 details. MCP clients discover the tools automatically via `tools/list`.

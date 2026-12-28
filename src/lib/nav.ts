@@ -5,8 +5,20 @@
 
 import type { TagEntry } from '@/content/tags';
 
+export interface NavLink {
+  href: string;
+  label: string;
+}
+
+/** Explore destinations, shared by the desktop nav and the drawer. */
+export const EXPLORE_LINKS: NavLink[] = [
+  { href: '/insights', label: 'Insights' },
+  { href: '/graph', label: 'Graph' },
+  { href: '/threads', label: 'Threads' },
+];
+
 /** Status index destinations shown in the drawer's "Show only" group. */
-export const STATUS_LINKS = [{ href: '/status/published', label: 'Published' }] as const;
+export const STATUS_LINKS: NavLink[] = [{ href: '/status/published', label: 'Published' }];
 
 /**
  * Filter the tag list by a free-text query (case-insensitive substring over

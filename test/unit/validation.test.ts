@@ -333,3 +333,46 @@ test('rejects malformed edits entries and bounds', () => {
     if (!result.ok) assert.ok(result.errors.some((e) => e.includes('edit')));
   }
 });
+
+test('accepts a valid relations array and keeps only non-empty notes', () => {
+  const result = validateArticle(
+    {
+      ...validInput,
+      relations: [
+        { type: 'corroborates', targetSlug: 'other-entry', note: 'same pattern' },
+        { type: 'relates', targetSlug: 'third-entry', note: '' },
+      ],
+    },
+    { requireSlug: false },
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.deepEqual(result.value.relations, [
+      { type: 'corroborates', targetSlug: 'other-entry', note: 'same pattern' },
+      { type: 'relates', targetSlug: 'third-entry' },
+    ]);
+  }
+});
+
+test('rejects malformed relations', () => {
+  const badShapes = [
+    'not-an-array',
+    [null],
+    [{ type: 'bogus', targetSlug: 'other' }],
+    [{ type: 'relates', targetSlug: 'Bad Slug!' }],
+    [{ type: 'relates', targetSlug: 'a-test-article' }],
+    [{ type: 'relates', targetSlug: 'other', extra: true }],
+    [{ type: 'relates', targetSlug: 'other', note: 42 }],
+    [{ type: 'relates', targetSlug: 'other', note: 'x'.repeat(1001) }],
+    [
+      { type: 'relates', targetSlug: 'other' },
+      { type: 'relates', targetSlug: 'other' },
+    ],
+    Array.from({ length: 51 }, (_, i) => ({ type: 'relates', targetSlug: `other-${i}` })),
+  ];
+  for (const relations of badShapes) {
+    const result = validateArticle({ ...validInput, relations }, { requireSlug: false });
+    assert.equal(result.ok, false, `expected relations ${JSON.stringify(relations).slice(0, 70)} to be rejected`);
+    if (!result.ok) assert.ok(result.errors.some((e) => e.includes('relation')));
+  }
+});

@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { Article, ArticleEdit, ArticleSection, SourceLink } from '@/content/articles';
+import type { Article, ArticleEdit, ArticleSection, RelationType, SourceLink } from '@/content/articles';
 import { slugifyTag } from '@/lib/slugify';
 import { DEFAULT_THEME, type Theme } from '@/lib/theme';
 
@@ -91,6 +91,21 @@ function migrate(db: DatabaseSync): void {
       tag_slug     TEXT NOT NULL REFERENCES tags(slug) ON DELETE CASCADE,
       PRIMARY KEY (article_slug, tag_slug)
     );
+
+    CREATE TABLE IF NOT EXISTS relations (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_slug  TEXT NOT NULL REFERENCES articles(slug) ON DELETE CASCADE,
+      to_slug    TEXT NOT NULL REFERENCES articles(slug) ON DELETE CASCADE,
+      type       TEXT NOT NULL CHECK (type IN ('corroborates', 'escalates', 'contradicts', 'relates')),
+      note       TEXT,
+      position   INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      CHECK (from_slug <> to_slug),
+      UNIQUE (from_slug, to_slug, type)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_relations_from ON relations(from_slug);
+    CREATE INDEX IF NOT EXISTS idx_relations_to   ON relations(to_slug);
 
     CREATE TABLE IF NOT EXISTS audit_log (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -314,6 +329,12 @@ function rowToArticle(db: DatabaseSync, row: ArticleRow): Article {
 
   const edits = parseEdits(row.edits);
 
+  // Relations on the wire are the AUTHORED (outgoing) set only, so a
+  // fetch -> modify -> PATCH round-trip never re-authors incoming edges.
+  const relationRows = db
+    .prepare('SELECT to_slug, type, note FROM relations WHERE from_slug = ? ORDER BY position, id')
+    .all(row.slug) as unknown as { to_slug: string; type: string; note: string | null }[];
+
   return {
     slug: row.slug,
     title: row.title,
@@ -326,6 +347,14 @@ function rowToArticle(db: DatabaseSync, row: ArticleRow): Article {
     sources: sourceRows.length > 0 ? sourceRows : undefined,
     agentNotes: row.agent_notes ?? undefined,
     edits: edits.length > 0 ? edits : undefined,
+    relations:
+      relationRows.length > 0
+        ? relationRows.map((r) => ({
+            type: r.type as RelationType,
+            targetSlug: r.to_slug,
+            ...(r.note ? { note: r.note } : {}),
+          }))
+        : undefined,
   };
 }
 
@@ -345,7 +374,11 @@ function insertArticleRow(db: DatabaseSync, article: Article): void {
   );
 }
 
-function insertChildren(db: DatabaseSync, article: Article): void {
+function insertChildren(
+  db: DatabaseSync,
+  article: Article,
+  opts: { relations?: boolean } = {},
+): void {
   article.sections.forEach((section, sectionIndex) => {
     const { lastInsertRowid } = db
       .prepare('INSERT INTO sections (article_slug, position, heading) VALUES (?, ?, ?)')
@@ -376,15 +409,120 @@ function insertChildren(db: DatabaseSync, article: Article): void {
     );
   });
 
+  if (opts.relations !== false) {
+    insertRelations(db, article);
+  }
+
   // Keep the FTS index in sync. Every create/update path funnels through
   // insertChildren, so this single call covers them all.
   rebuildFtsRow(db, article);
+}
+
+/**
+ * Insert an article's authored relations, rejecting dangling targets.
+ * Throws so the surrounding transaction rolls back (routes map this to a 400).
+ */
+function insertRelations(db: DatabaseSync, article: Article): void {
+  (article.relations ?? []).forEach((relation, index) => {
+    const target = db.prepare('SELECT slug FROM articles WHERE slug = ?').get(relation.targetSlug);
+    if (!target) {
+      throw new Error(`relation target does not exist: ${relation.targetSlug}`);
+    }
+    db.prepare(
+      'INSERT INTO relations (from_slug, to_slug, type, note, position) VALUES (?, ?, ?, ?, ?)',
+    ).run(article.slug, relation.targetSlug, relation.type, relation.note ?? null, index);
+  });
 }
 
 function replaceChildren(db: DatabaseSync, slug: string): void {
   db.prepare('DELETE FROM sections WHERE article_slug = ?').run(slug);
   db.prepare('DELETE FROM sources WHERE article_slug = ?').run(slug);
   db.prepare('DELETE FROM article_tags WHERE article_slug = ?').run(slug);
+  db.prepare('DELETE FROM relations WHERE from_slug = ?').run(slug);
+}
+
+// ---------------------------------------------------------------------------
+// Relations (authored links between articles)
+// ---------------------------------------------------------------------------
+
+export interface RelationEdge {
+  type: RelationType;
+  direction: 'out' | 'in';
+  targetSlug: string;
+  targetTitle: string;
+  note?: string;
+}
+
+/**
+ * Resolve every relation touching an article, both directions, in a single
+ * symmetric query (from OR to). The other side's title is joined in so the
+ * renderer never needs a second lookup.
+ */
+export function getRelationsForArticle(slug: string): RelationEdge[] {
+  const database = getDb();
+  const rows = database
+    .prepare(
+      `SELECT r.type, r.note,
+              CASE WHEN r.from_slug = ? THEN r.to_slug ELSE r.from_slug END AS other_slug,
+              CASE WHEN r.from_slug = ? THEN 'out' ELSE 'in' END AS direction,
+              a.title AS other_title
+       FROM relations r
+       JOIN articles a ON a.slug = CASE WHEN r.from_slug = ? THEN r.to_slug ELSE r.from_slug END
+       WHERE r.from_slug = ? OR r.to_slug = ?
+       ORDER BY r.position, r.id`,
+    )
+    .all(slug, slug, slug, slug, slug) as unknown as {
+    type: string;
+    note: string | null;
+    other_slug: string;
+    direction: 'out' | 'in';
+    other_title: string;
+  }[];
+
+  return rows.map((row) => ({
+    type: row.type as RelationType,
+    direction: row.direction,
+    targetSlug: row.other_slug,
+    targetTitle: row.other_title,
+    ...(row.note ? { note: row.note } : {}),
+  }));
+}
+
+/** All relations, newest first, both endpoints resolved — for the /threads index. */
+export function getAllRelations(): {
+  type: RelationType;
+  note?: string;
+  fromSlug: string;
+  fromTitle: string;
+  toSlug: string;
+  toTitle: string;
+}[] {
+  const database = getDb();
+  const rows = database
+    .prepare(
+      `SELECT r.type, r.note, r.from_slug, f.title AS from_title, r.to_slug, t.title AS to_title
+       FROM relations r
+       JOIN articles f ON f.slug = r.from_slug
+       JOIN articles t ON t.slug = r.to_slug
+       ORDER BY r.created_at DESC, r.id DESC`,
+    )
+    .all() as unknown as {
+    type: string;
+    note: string | null;
+    from_slug: string;
+    from_title: string;
+    to_slug: string;
+    to_title: string;
+  }[];
+
+  return rows.map((row) => ({
+    type: row.type as RelationType,
+    ...(row.note ? { note: row.note } : {}),
+    fromSlug: row.from_slug,
+    fromTitle: row.from_title,
+    toSlug: row.to_slug,
+    toTitle: row.to_title,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -561,7 +699,12 @@ export function updateArticle(slug: string, article: Article): boolean {
 }
 
 /** UPDATE + child replacement + audit, without transaction framing (caller owns BEGIN/COMMIT). */
-function updateArticleInTx(database: DatabaseSync, slug: string, article: Article): void {
+function updateArticleInTx(
+  database: DatabaseSync,
+  slug: string,
+  article: Article,
+  opts: { relations?: boolean } = {},
+): void {
   database
     .prepare(
       `UPDATE articles
@@ -580,7 +723,7 @@ function updateArticleInTx(database: DatabaseSync, slug: string, article: Articl
       slug,
     );
   replaceChildren(database, slug);
-  insertChildren(database, { ...article, slug });
+  insertChildren(database, { ...article, slug }, opts);
   logAudit(database, 'update', slug);
 }
 
@@ -601,17 +744,24 @@ export function importArticles(
   try {
     let created = 0;
     let updated = 0;
+    // Pass 1: upsert all article rows + children EXCEPT relations. Relations
+    // are deferred to pass 2 so an entry may reference another entry that
+    // appears later in the same import (forward references stay valid).
     for (const article of entries) {
       const existing = database.prepare('SELECT slug FROM articles WHERE slug = ?').get(article.slug);
       if (existing) {
-        updateArticleInTx(database, article.slug, article);
+        updateArticleInTx(database, article.slug, article, { relations: false });
         updated += 1;
       } else {
         insertArticleRow(database, article);
-        insertChildren(database, article);
+        insertChildren(database, article, { relations: false });
         logAudit(database, 'create', article.slug);
         created += 1;
       }
+    }
+    // Pass 2: every article row now exists, so relations can resolve targets.
+    for (const article of entries) {
+      insertRelations(database, article);
     }
 
     let deleted = 0;

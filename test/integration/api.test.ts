@@ -979,3 +979,94 @@ test('uploaded hero images join the page rotation', async () => {
   const html = await (await fetch(`${BASE}/`)).text();
   assert.match(html, /\/hero-images\/\d+/, 'homepage should reference a DB-stored hero image');
 });
+// ---------------------------------------------------------------------------
+// Relations, insights and graph
+// ---------------------------------------------------------------------------
+
+test('relations round-trip through the API and render on article + threads pages', async () => {
+  const target = await fetch(`${BASE}/api/articles`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ ...sample, title: 'Relation target entry' }),
+  });
+  assert.equal(target.status, 201);
+
+  const source = await fetch(`${BASE}/api/articles`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      ...sample,
+      title: 'Relation source entry',
+      relations: [{ type: 'corroborates', targetSlug: 'relation-target-entry', note: 'Same pattern' }],
+    }),
+  });
+  assert.equal(source.status, 201);
+  const body = (await source.json()) as {
+    article: { relations?: { type: string; targetSlug: string; note?: string }[] };
+  };
+  assert.deepEqual(body.article.relations, [
+    { type: 'corroborates', targetSlug: 'relation-target-entry', note: 'Same pattern' },
+  ]);
+
+  // Dangling target is a client error (400), not a 500.
+  const dangling = await fetch(`${BASE}/api/articles`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      ...sample,
+      title: 'Dangling relation entry',
+      relations: [{ type: 'relates', targetSlug: 'no-such-entry' }],
+    }),
+  });
+  assert.equal(dangling.status, 400);
+
+  const sourcePage = await fetch(`${BASE}/articles/relation-source-entry`);
+  assert.equal(sourcePage.status, 200);
+  assert.match(await sourcePage.text(), /Same pattern/);
+
+  const threadsPage = await fetch(`${BASE}/threads`);
+  assert.equal(threadsPage.status, 200);
+  assert.match(await threadsPage.text(), /Relation source entry/);
+
+  // Export/import round-trips relations in two passes.
+  const exported = (await (await fetch(`${BASE}/api/export`, { headers: authHeaders() })).json()) as {
+    articles: unknown[];
+  };
+  const imported = await fetch(`${BASE}/api/import`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ articles: exported.articles }),
+  });
+  assert.equal(imported.status, 200);
+});
+
+test('GET /api/insights and /api/graph require auth and return derived data', async () => {
+  for (const path of ['/api/insights', '/api/graph']) {
+    const noAuth = await fetch(`${BASE}${path}`);
+    assert.equal(noAuth.status, 401);
+    const res = await fetch(`${BASE}${path}`, { headers: authHeaders() });
+    assert.equal(res.status, 200);
+  }
+  const insights = (await (await fetch(`${BASE}/api/insights`, { headers: authHeaders() })).json()) as {
+    heatmap: { tags: string[]; months: string[] };
+    timeline: unknown[];
+    velocity: unknown[];
+  };
+  assert.ok(Array.isArray(insights.heatmap.tags));
+  assert.ok(Array.isArray(insights.timeline));
+
+  const graph = (await (await fetch(`${BASE}/api/graph`, { headers: authHeaders() })).json()) as {
+    nodes: { kind: string }[];
+    edges: unknown[];
+  };
+  assert.ok(graph.nodes.some((n) => n.kind === 'article'));
+  assert.ok(graph.nodes.some((n) => n.kind === 'tag'));
+  assert.ok(graph.nodes.every((n) => n.kind === 'article' || n.kind === 'tag'));
+});
+
+test('/insights and /graph pages render', async () => {
+  for (const path of ['/insights', '/graph']) {
+    const res = await fetch(`${BASE}${path}`);
+    assert.equal(res.status, 200);
+  }
+});

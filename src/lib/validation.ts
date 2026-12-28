@@ -1,4 +1,4 @@
-import type { Article, ArticleStatus } from '@/content/articles';
+import { RELATION_TYPES, type Article, type ArticleStatus, type RelationType } from '@/content/articles';
 import type { SiteConfigPatch } from '@/lib/db';
 import { slugifyTag, slugifyTitle } from '@/lib/slugify';
 import { FONT_ALLOW_LIST, isHexColor, isSafeHeroUrl, type Theme } from '@/lib/theme';
@@ -24,6 +24,8 @@ const LIMITS = {
   maxEdits: 50,
   editDate: 100,
   editNote: 200,
+  maxRelations: 50,
+  relationNote: 1_000,
 } as const;
 
 export type ValidationResult =
@@ -188,6 +190,55 @@ export function validateArticle(input: unknown, opts: { requireSlug: boolean }):
     else if (o.agentNotes.length > LIMITS.agentNotes) errors.push(`agentNotes must be at most ${LIMITS.agentNotes} characters`);
   }
 
+  // relations (optional)
+  if (o.relations !== undefined) {
+    if (!Array.isArray(o.relations)) {
+      errors.push('relations must be an array');
+    } else if (o.relations.length > LIMITS.maxRelations) {
+      errors.push(`relations must have at most ${LIMITS.maxRelations} entries`);
+    } else {
+      const seen = new Set<string>();
+      for (const relation of o.relations) {
+        if (typeof relation !== 'object' || relation === null) {
+          errors.push('each relation needs type and targetSlug');
+          break;
+        }
+        const r = relation as Record<string, unknown>;
+        for (const key of Object.keys(r)) {
+          if (key !== 'type' && key !== 'targetSlug' && key !== 'note') {
+            errors.push(`unknown relation field "${key}"`);
+          }
+        }
+        if (typeof r.type !== 'string' || !(RELATION_TYPES as readonly string[]).includes(r.type)) {
+          errors.push(`relation type must be one of: ${RELATION_TYPES.join(', ')}`);
+        }
+        if (typeof r.targetSlug !== 'string' || !/^[a-z0-9-]+$/.test(r.targetSlug)) {
+          errors.push('relation targetSlug must be lowercase alphanumeric with hyphens only');
+        } else if (r.targetSlug.length > 100) {
+          errors.push('relation targetSlug must be at most 100 characters');
+        } else if (r.targetSlug === slug) {
+          errors.push('a relation cannot target the entry itself');
+        }
+        // Reject duplicate (type, targetSlug) pairs up front — otherwise the
+        // DB UNIQUE constraint throws and surfaces as a 500 instead of a 400.
+        if (typeof r.type === 'string' && typeof r.targetSlug === 'string') {
+          const key = `${r.type}:${r.targetSlug}`;
+          if (seen.has(key)) {
+            errors.push(`duplicate relation (${r.type}, ${r.targetSlug})`);
+          }
+          seen.add(key);
+        }
+        if (r.note !== undefined) {
+          if (typeof r.note !== 'string') {
+            errors.push('relation note must be a string');
+          } else if (r.note.length > LIMITS.relationNote) {
+            errors.push(`relation note must be at most ${LIMITS.relationNote} characters`);
+          }
+        }
+      }
+    }
+  }
+
   // edits (optional, post-publication edit history)
   if (o.edits !== undefined) {
     if (!Array.isArray(o.edits)) {
@@ -239,6 +290,13 @@ export function validateArticle(input: unknown, opts: { requireSlug: boolean }):
         ? (o.edits as { date: string; note: string }[]).map((e) => ({
             date: e.date.trim(),
             note: e.note.trim(),
+          }))
+        : undefined,
+      relations: o.relations
+        ? (o.relations as { type: RelationType; targetSlug: string; note?: string }[]).map((r) => ({
+            type: r.type,
+            targetSlug: r.targetSlug,
+            ...(typeof r.note === 'string' && r.note.length > 0 ? { note: r.note } : {}),
           }))
         : undefined,
       agentNotes: o.agentNotes as string | undefined,

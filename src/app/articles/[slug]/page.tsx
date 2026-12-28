@@ -7,7 +7,7 @@ import { PageBreadcrumb } from '@/components/PageBreadcrumb';
 import { PageHero } from '@/components/PageHero';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
-import { getArticle, getSiteConfig } from '@/lib/db';
+import { getArticle, getRelationsForArticle, getSiteConfig } from '@/lib/db';
 import { formatLogDate } from '@/lib/dates';
 import { readingTimeMinutes } from '@/lib/reading-time';
 import { statusTone } from '@/lib/status-tone';
@@ -63,7 +63,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           }
           compact
         />
-        <ArticleBody article={article} feedbackSlug={article.slug} />
+        <ArticleBody
+          article={article}
+          relations={getRelationsForArticle(slug)}
+          feedbackSlug={article.slug}
+        />
       </main>
       <SiteFooter />
     </div>

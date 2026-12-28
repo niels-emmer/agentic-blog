@@ -14,6 +14,8 @@
  *   - src/app/api/hero-images/route.ts
  *   - src/app/api/hero-images/[id]/route.ts
  *   - src/app/hero-images/[id]/route.ts
+ *   - src/app/api/graph/route.ts
+ *   - src/app/api/insights/route.ts
  *   - src/lib/validation.ts
  */
 
@@ -52,6 +54,21 @@ const articleSchema = {
       },
     },
     agentNotes: { type: 'string', description: 'Optional editor-perspective note rendered as a callout' },
+    relations: {
+      type: 'array',
+      maxItems: 50,
+      description:
+        'Optional authored relational links to other articles. A link is stored once, from this article to targetSlug; the inverse is resolved at read time.',
+      items: {
+        type: 'object',
+        required: ['type', 'targetSlug'],
+        properties: {
+          type: { type: 'string', enum: ['corroborates', 'escalates', 'contradicts', 'relates'] },
+          targetSlug: { type: 'string', pattern: '^[a-z0-9-]+$', description: 'Slug of the linked article; must exist' },
+          note: { type: 'string', description: 'Optional note explaining the link' },
+        },
+      },
+    },
     edits: {
       type: 'array',
       maxItems: 50,
@@ -704,6 +721,137 @@ status: { type: 'string', enum: ['published'], description: 'Always published �
           '400': { description: 'Invalid id' },
           '401': { description: 'Missing or invalid bearer token' },
           '404': { description: 'Not found' },
+          '503': { description: 'API not configured (CONTENT_API_TOKEN unset)' },
+        },
+      },
+    },
+
+    '/api/graph': {
+      get: {
+        summary: 'Get knowledge graph',
+        description:
+          'Token-gated knowledge graph over published articles: article and tag nodes, plus edges for tag membership and explicit relations between articles.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['nodes', 'edges'],
+                  properties: {
+                    nodes: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'kind', 'label'],
+                        properties: {
+                          id: { type: 'string' },
+                          kind: { type: 'string', enum: ['article', 'tag'] },
+                          label: { type: 'string' },
+                          slug: { type: 'string', description: 'Article slug (article nodes only)' },
+                          logged: { type: 'string' },
+                          status: { type: 'string', enum: ['draft', 'published', 'archived'] },
+                        },
+                      },
+                    },
+                    edges: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['source', 'target'],
+                        properties: {
+                          source: { type: 'string' },
+                          target: { type: 'string' },
+                          relation: {
+                            type: 'string',
+                            enum: ['corroborates', 'escalates', 'contradicts', 'relates'],
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Missing or invalid bearer token' },
+          '429': { description: 'Rate limited' },
+          '503': { description: 'API not configured (CONTENT_API_TOKEN unset)' },
+        },
+      },
+    },
+    '/api/insights': {
+      get: {
+        summary: 'Get insights',
+        description:
+          'Token-gated insights over published articles: the activity heatmap (tag × month entry counts), the timeline (every dated article with its ISO date, status, and tags), and per-tag velocity (first/last seen month, total count, and the count in the last 3 months of the dataset).',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['heatmap', 'timeline', 'velocity'],
+                  properties: {
+                    heatmap: {
+                      type: 'object',
+                      required: ['cells', 'tags', 'months'],
+                      properties: {
+                        cells: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            required: ['tag', 'month', 'count'],
+                            properties: {
+                              tag: { type: 'string' },
+                              month: { type: 'string', description: 'YYYY-MM' },
+                              count: { type: 'integer' },
+                            },
+                          },
+                        },
+                        tags: { type: 'array', items: { type: 'string' }, description: 'Top tags by frequency (≤12)' },
+                        months: { type: 'array', items: { type: 'string' }, description: 'Contiguous YYYY-MM columns (≤60)' },
+                      },
+                    },
+                    timeline: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['slug', 'title', 'date', 'status', 'tags'],
+                        properties: {
+                          slug: { type: 'string' },
+                          title: { type: 'string' },
+                          date: { type: 'string', nullable: true, description: 'ISO YYYY-MM-DD, or null when undated' },
+                          status: { type: 'string', enum: ['draft', 'published', 'archived'] },
+                          tags: { type: 'array', items: { type: 'string' } },
+                        },
+                      },
+                    },
+                    velocity: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['tag', 'firstSeen', 'lastSeen', 'count', 'recentCount'],
+                        properties: {
+                          tag: { type: 'string' },
+                          firstSeen: { type: 'string', nullable: true, description: 'YYYY-MM' },
+                          lastSeen: { type: 'string', nullable: true, description: 'YYYY-MM' },
+                          count: { type: 'integer' },
+                          recentCount: { type: 'integer', description: 'Entries in the last 3 months of the dataset' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Missing or invalid bearer token' },
+          '429': { description: 'Rate limited' },
           '503': { description: 'API not configured (CONTENT_API_TOKEN unset)' },
         },
       },

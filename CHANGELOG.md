@@ -32,6 +32,20 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - Scaffold integration test copies `node_modules` per filesystem (hardlinks
   on the same filesystem, plain copy across) so CI runners pass.
 
+- Article relations: optional `relations: { type, targetSlug, note? }[]`
+  (`corroborates` / `escalates` / `contradicts` / `relates`) with a
+  `relations` table (FK cascade, UNIQUE/CHECK guards), validation, API/MCP/
+  OpenAPI/export-import support (two-pass import for forward references),
+  Article "Thread" block with bidirectional labels, and a `/threads` index.
+- Discovery pages: `/insights` (tag × month activity heatmap with
+  luminance-derived cell text, lane-packed article timeline with zoom and
+  mobile month list) and `/graph` (zero-dependency article+tag force graph
+  with active-only labels and a searchable mobile adjacency list), plus
+  token-gated `GET /api/insights` and `GET /api/graph`, and MCP tools
+  `get_insights` and `get_knowledge_graph`.
+- Desktop inline navigation (`PrimaryNav`) and drawer "Explore" group driven
+  by a shared `EXPLORE_LINKS` registry (`/insights`, `/graph`, `/threads`).
+
 ### Changed
 - Homepage, tag and status listings now use `EntryCard`/`ArticleCard` cards
   and the wider `max-w-5xl` feed container.

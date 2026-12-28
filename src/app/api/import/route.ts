@@ -85,7 +85,16 @@ export async function POST(request: Request) {
 
   const deleteMissing = o.deleteMissing === true;
 
-  const summary = importArticles(entries, { deleteMissing });
+  let summary: ReturnType<typeof importArticles>;
+  try {
+    summary = importArticles(entries, { deleteMissing });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.startsWith('relation target does not exist:')) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    throw error;
+  }
   if (siteConfigPatch) {
     try {
       updateSiteConfig(siteConfigPatch);

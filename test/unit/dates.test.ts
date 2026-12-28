@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatLogDate, parseLogDate } from '@/lib/dates';
+import { formatDayKey, formatLogDate, formatMonthKey, monthKey, monthRange, parseLogDate } from '@/lib/dates';
 
 test('parseLogDate handles full ISO dates and timestamps', () => {
   assert.equal(parseLogDate('2026-09-16'), '2026-09-16');
@@ -31,4 +31,20 @@ test('formatLogDate normalizes to dd mmm yyyy and falls back to raw', () => {
   assert.equal(formatLogDate('2026-09-28 07:42:54'), '28 Sep 2026');
   assert.equal(formatLogDate('nonsense'), 'nonsense');
   assert.equal(formatLogDate(''), '');
+});
+
+test('monthKey and axis labels format ISO dates', () => {
+  assert.equal(monthKey('2026-09-16'), '2026-09');
+  assert.equal(formatMonthKey('2026-09'), 'Sep 26');
+  assert.equal(formatMonthKey('2026-01'), 'Jan 26');
+  assert.equal(formatDayKey('2026-09-04'), '4 Sep');
+});
+
+test('monthRange returns contiguous months and caps the span', () => {
+  assert.deepEqual(monthRange('2026-01', '2026-03'), ['2026-01', '2026-02', '2026-03']);
+  assert.deepEqual(monthRange('2026-11', '2027-01'), ['2026-11', '2026-12', '2027-01']);
+  const capped = monthRange('2026-01', '9999-01');
+  assert.equal(capped.length, 60);
+  assert.equal(capped[0], '9994-02');
+  assert.equal(capped[capped.length - 1], '9999-01');
 });

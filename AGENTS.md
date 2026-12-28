@@ -50,13 +50,22 @@ for content changes. Publish/edit/delete via the content API or the MCP server
   `get_article`, `search_articles`, `get_site_config`, `update_site_config`,
   `export_content`, `import_content`, `list_feedback`,
   `update_feedback_status`, `add_hero_image`, `list_hero_images`,
-  `delete_hero_image`. See `mcp-server/README.md`.
+  `delete_hero_image`, `get_knowledge_graph`, `get_insights`. See
+  `mcp-server/README.md`.
 - **Article shape** → `src/content/articles.ts` (types only). `status` is
   `draft` | `published` | `archived`; only `published` articles render on the
   public site (homepage, article pages, tag pages, status pages, RSS feed) —
   the API is the management surface and returns every status. Optional
   `edits` (`{ date, note }[]`, oldest first) renders as `Edit` lines in the
   article header; `logged` and edit dates normalize to `dd mmm yyyy`.
+  `relations` (`{ type, targetSlug, note? }[]`, authored/outgoing only)
+  links articles; dangling targets are rejected (400) and import resolves
+  forward references in a second pass.
+- **Discovery** → `/threads` indexes every relation; `/insights` and
+  `/graph` render published-article heatmaps/timelines and the article+tag
+  graph. Token-gated endpoints: `GET /api/insights`, `GET /api/graph`.
+  Nav destinations live in `src/lib/nav.ts` (`EXPLORE_LINKS`) and drive both
+  `PrimaryNav` and the drawer.
 - **Presentation helpers** → `src/lib/typography.ts` (shared mono tokens +
   `PROSE_MEASURE` 58ch), `src/lib/status-tone.ts`, `src/lib/reading-time.ts`,
   `src/lib/dates.ts`, `src/lib/nav.ts`. `HomeFeed` filters the current page's

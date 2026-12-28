@@ -119,3 +119,67 @@ semantic-embedding and BYOK-chat layers (Phases C/D) out until needed.
   `npm run test:integration` (all pass), `npm run build`.
 - No new dependencies. Phase B/C/D and EAL meta-synthesis/dispatches untouched.
 
+---
+
+## AB-003 — Port Phase B from emergent-agent-log: relations, insights, graph, nav
+
+**Date:** 2026-12-28
+**Status:** Accepted
+**AI-authored:** yes
+
+### Context
+
+Phase A shipped the UI/editorial refresh. Phase B ports EAL's discovery layer
+(relational threading EAL-008, knowledge graph EAL-009, insights EAL-010,
+navigation registry EAL-018, graph legibility EAL-020, heatmap contrast
+EAL-021) adapted to this framework's `Article` model.
+
+### Decisions
+
+- **Relations are authored/outgoing on the wire.** `Article.relations`
+  mirrors the EAL model: a `relations` table with both-endpoint FK cascade,
+  UNIQUE(from,to,type), CHECK(from<>to); `getRelationsForArticle` resolves both
+  directions; `getAllRelations` feeds `/threads`. Wire shape never re-authors
+  incoming edges, so PATCH round-trips are idempotent. Validation (enum,
+  target regex/len ≤100, no self, ≤50, duplicate rejection, note ≤1000) and
+  DB constraints both guard writes. Dangling targets throw in the transaction;
+  API routes map them to 400 and roll back.
+- **Import remains ordering-independent.** `importArticles` upserts rows and
+  children without relations in pass 1, then inserts relations in pass 2 so
+  forward references resolve; any failure rolls the whole import back.
+- **Discovery covers published articles only.** `/insights`, `/graph`,
+  `/api/insights`, and `/api/graph` derive from `status === 'published'`
+  articles so public pages never leak drafts/archived entries, and page/API
+  share one builder (no divergence). Tags remain tag nodes; EAL's
+  models/papers nodes and model-lineage filter are dropped as domain-specific.
+- **Insights reuse generic pieces.** `dates.ts` gains the month helpers from
+  EAL; `insights.ts` builders are pure over `Article[]`; the timeline is
+  generalized from ModelTimeline to ArticleTimeline (status colours mapped to
+  draft/published/archived; legend shows only statuses present); heatmap cell
+  text uses `heatmap-color.ts` max-contrast selection; timeline geometry uses
+  the lane packer in `timeline-layout.ts`.
+- **Graph is article + tag.** `graph-types.ts` keeps the client-safe helpers
+  (active-only labels, adjacency, grouping, search, zoom target); the
+  `KnowledgeGraph` component maps `article` nodes to `/articles/{slug}` and
+  tags to `/tags/{slug}` and filters to kinds present.
+- **Navigation registry now has real destinations.** `EXPLORE_LINKS` drives
+  `PrimaryNav` (desktop `md:` inline nav in `SiteHeader`) and the drawer's
+  Explore group, so surfaces cannot drift. `STATUS_LINKS`/`filterTags` remain.
+
+### Impact
+
+- New: `src/lib/relations` additions in `db.ts`/`validation.ts`;
+  `src/lib/insights.ts`, `graph.ts`, `graph-types.ts`, `heatmap-color.ts`,
+  `timeline-layout.ts`; `src/components/RelationThread.tsx`,
+  `TagHeatmap.tsx`, `ArticleTimeline.tsx`, `KnowledgeGraph.tsx`,
+  `PrimaryNav.tsx`; pages `/threads`, `/insights`, `/graph`; routes
+  `/api/graph`, `/api/insights`; MCP tools `get_knowledge_graph`, `get_insights`;
+  unit tests for relations/insights/graph/legibility/heatmap/timeline and
+  integration coverage for relations round-trip + discovery routes.
+- Changed: `Article` shape (`RELATION_TYPES`, `Relation`, `relations`),
+  `db.ts` schema + writes + two-pass import, validation/OpenAPI/MCP schemas,
+  `ArticleBody` + article page thread block, `nav.ts`, `SiteHeader`, `TagMenu`,
+  `dates.ts` helpers; docs/CHANGELOG updated.
+- Verified: typecheck, lint, unit tests (169 pass), integration (67 pass),
+  production build. No new dependencies. Phases C/D remain untouched.
+

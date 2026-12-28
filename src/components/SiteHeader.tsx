@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { PrimaryNav } from '@/components/PrimaryNav';
 import { TagMenu } from '@/components/TagMenu';
 import { getAllTags } from '@/content/tags';
 import { getSiteConfig } from '@/lib/db';
@@ -17,7 +18,10 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           >
             {config.siteTitle}
           </Link>
-          <TagMenu tags={tags} />
+          <div className="flex items-center gap-4">
+            <PrimaryNav />
+            <TagMenu tags={tags} />
+          </div>
         </div>
       </header>
       {/*

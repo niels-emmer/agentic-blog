@@ -129,3 +129,45 @@ export function formatLogDate(raw: string): string {
   const label = MONTH_LABELS[(m ?? 1) - 1] ?? String(m);
   return `${d} ${label} ${y}`;
 }
+
+/** Bucket an ISO date into its `YYYY-MM` month key. */
+export function monthKey(iso: string): string {
+  return iso.slice(0, 7);
+}
+
+/** Render a `YYYY-MM` month key as a compact axis label, e.g. `Sep 26`. */
+export function formatMonthKey(month: string): string {
+  const [year, m] = month.split('-').map(Number);
+  const label = MONTH_LABELS[(m ?? 1) - 1] ?? String(m);
+  return `${label} ${String(year).slice(2)}`;
+}
+
+/** Render an ISO date as a compact day label, e.g. `4 Sep`. */
+export function formatDayKey(iso: string): string {
+  const [, m, d] = iso.split('-').map(Number);
+  const label = MONTH_LABELS[(m ?? 1) - 1] ?? String(m);
+  return `${d} ${label}`;
+}
+
+/**
+ * Contiguous `YYYY-MM` keys from `from` to `to` inclusive, capped at
+ * `maxMonths` (default 60). When the span exceeds the cap the MOST RECENT
+ * months are kept — a defensive bound so a single far-future write-path date
+ * cannot expand the heatmap/timeline into tens of thousands of columns.
+ */
+export function monthRange(from: string, to: string, maxMonths = 60): string[] {
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  const months: string[] = [];
+  let y = fy;
+  let m = fm;
+  while (y < ty || (y === ty && m <= tm)) {
+    months.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return months.length > maxMonths ? months.slice(months.length - maxMonths) : months;
+}
